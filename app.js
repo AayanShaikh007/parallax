@@ -1,0 +1,324 @@
+const icons = {
+  aperture:'<circle cx="12" cy="12" r="10"/><path d="m14 3-5 9m12-4H11m9 10-5-9M10 21l5-9M3 16h10M4 6l5 9"/>',
+  'layout-grid':'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  history:'<path d="M3 12a9 9 0 1 1 2 6m-2-6V5m0 7h7m2-5v5l3 2"/>',
+  activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>',
+  'gamepad-2':'<path d="M7 8h10c3 0 4 3 5 8 .5 3-2 4-4 2l-3-2H9l-3 2c-2 2-4.5 1-4-2 1-5 2-8 5-8Zm1 2v5m-2-2.5h4m5 0h.01m3-2h.01"/>',
+  'code-2':'<path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-15-4 18"/>',
+  layers:'<path d="m12 2 10 5-10 5L2 7l10-5ZM2 12l10 5 10-5M2 17l10 5 10-5"/>',
+  settings:'<circle cx="12" cy="12" r="4"/><path d="M10 2h4l1 3 3 1 3 2-1 4 1 4-3 2-3 1-1 3h-4l-1-3-3-1-3-2 1-4-1-4 3-2 3-1z"/>',
+  'shield-check':'<path d="m12 22-5-3a7 7 0 0 1-3-6V5l8-3 8 3v8a7 7 0 0 1-3 6l-5 3Zm-3-9 2 2 4-4"/>',
+  'rotate-ccw':'<path d="M3 12a9 9 0 1 1 2 6M3 5v7h7"/>',
+  mic:'<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2m-7 9v3m-3 0h6"/>',
+  'mic-off':'<path d="m2 2 20 20M9 9v3a3 3 0 0 0 5 2m1-3V5a3 3 0 0 0-5-2M5 10v2a7 7 0 0 0 11 6m3-8v2a7 7 0 0 1-.5 2.5M12 19v3"/>',
+  scan:'<path d="M4 7V4h4m8 0h4v3m0 10v3h-4M8 20H4v-3M3 12h18"/>',
+  pointer:'<path d="m5 3 15 9-7 1-3 7-5-17Z"/>',
+  'panel-right':'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>',
+  'chevron-right':'<path d="m9 18 6-6-6-6"/>',
+  x:'<path d="m6 6 12 12M18 6 6 18"/>',
+  'arrow-up':'<path d="M12 19V5m-6 6 6-6 6 6"/>',
+  monitor:'<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/>',
+  sparkles:'<path d="m12 2 1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8L12 2ZM5 15l1 3 3 1-3 1-1 3-1-3-3-1 3-1zm14-3 .8 2.2 2.2.8-2.2.8L19 18l-.8-2.2-2.2-.8 2.2-.8z"/>'
+};
+
+const modes = {
+  Gaming:{
+    symbol:'gamepad-2', app:'War Thunder', detail:'Bf 109 E-3 · Flight practice',
+    question:'Hey Parallax, why do my shots keep going low?',
+    reply:'Your crosshair drifts below the target just before you fire. Try a small upward correction and hold it steady through a short burst.',
+    title:'Recurring aiming mistake detected',
+    coach:'Your last five shots were low. Try a small upward correction before the next burst.',
+    observation:'5 practice shots landed below the target.',
+    steps:['Find the center reference','Raise the crosshair slightly','Hold steady before firing'],
+    guide:'Bf 109 practice walkthrough',
+    walkthrough:'1. Enter Test Flight.\n2. Use the same aircraft and control preset.\n3. Pick a reference point and practice one small correction at a time.',
+    points:[[48,38],[51,32],[52,35]]
+  },
+  Coding:{
+    symbol:'code-2', app:'Code editor', detail:'score.ts · Debugging practice',
+    question:'Hey Parallax, why is this returning NaN?',
+    reply:'Once i equals scores.length, scores[i] is undefined. Change the condition to i < scores.length to stop at the last valid index.',
+    title:'Recurring indexing error detected',
+    coach:'This is the third loop that reads one element past the end of its array.',
+    observation:'3 loops used an inclusive upper bound.',
+    steps:['Find the loop condition','Replace <= with <','Check the empty array case'],
+    guide:'Array bounds walkthrough',
+    walkthrough:'1. Confirm the first index is zero.\n2. Set the loop condition to i < scores.length.\n3. Try empty and one-element arrays.',
+    points:[[30,35],[42,43],[55,53]]
+  },
+  General:{
+    symbol:'layers', app:'Project notes', detail:'Interview prep · Checklist',
+    question:'Hey Parallax, what should I do next?',
+    reply:'Start with the demo flow. Write the opening line, show the wake-up interaction, then finish with a coaching example.',
+    title:'Demo checklist needs a first step',
+    coach:'Two notes mention rehearsing the demo. Start with a short opening line.',
+    observation:'2 notes mention rehearsing the demo.',
+    steps:['Open the demo checklist','Choose the opening line','Rehearse the first interaction'],
+    guide:'Demo preparation walkthrough',
+    walkthrough:'1. Introduce the player problem.\n2. Show one simulated request.\n3. Summarize the value in a sentence.',
+    points:[[34,34],[43,47],[57,52]]
+  }
+};
+
+const settings = [
+  ['Activation & voice', [
+    ['Activation preference','Choose the demo’s activation label.', ['Wake phrase','Push to talk']],
+    ['Voice','Select a sample voice.', ['Quinn','Sage','Rowan']],
+    ['Wake shortcut','Works while this prototype window has focus.', 'Alt + Space']
+  ]],
+  ['Screen awareness', [
+    ['Screen capture','Preview the capture control.', true],
+    ['Capture scope','Choose which context the UI would use.', ['Active application','Selected window','Entire display']],
+    ['Event-triggered analysis','Preview analysis after an in-app event.', false],
+    ['Screenshot sampling interval','Set a sample interval.', ['On request','2 seconds','5 seconds','10 seconds']]
+  ]],
+  ['Model & inference', [
+    ['AI model','Choose a sample reasoning profile.', ['Balanced','Fast','Deep']],
+    ['Inference location','Preview the local and cloud control.', ['Local','Cloud']]
+  ]],
+  ['Privacy & permissions', [
+    ['Microphone permission','Simulated permission state.', false],
+    ['Retain context previews','Preview the session-history preference.', false]
+  ]],
+  ['Coaching & appearance', [
+    ['Proactive coaching','Enable coaching in the simulated practice session.', false],
+    ['Coaching frequency','Select a sample cadence.', ['Occasional','After each pattern','Off']],
+    ['Overlay appearance','Adjust the toolbar’s glass finish.', ['Frosted','Solid']]
+  ]]
+];
+
+const main = document.querySelector('#main');
+const fresh = () => ({
+  mode:'Gaming', page:'Overview', expanded:true, aware:true, pointer:false,
+  coach:false, step:0, voice:'Standby', conversations:{}, prefs:{}
+});
+let state = fresh();
+let timers = [];
+
+function svg(name) {
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+}
+
+function control(icon, action, label, pressed, kind='') {
+  return '<button type="button" class="icon-button '+kind+'" data-action="'+action+'" title="'+label+'" aria-label="'+label+'"'+(pressed === undefined ? '' : ' aria-pressed="'+pressed+'"')+'>'+svg(icon)+'</button>';
+}
+
+function header(title, description, extra='') {
+  return '<div class="page-header"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+extra+'</div>';
+}
+
+function toolbar() {
+  const wave = [8,13,19,11,17,9,13].map((height,i) => '<i style="--height:'+height+'px;--delay:-'+(i*95)+'ms"></i>').join('');
+  return '<div class="overlay" '+(state.prefs['Overlay appearance']==='Solid'?'style="background:#171620"':'')+'><div class="status" aria-live="polite"><span class="wave '+(state.voice==='Standby'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+state.voice+'</div><span class="divider"></span>'+
+    control(state.voice==='Listening'?'mic-off':'mic','voice',state.voice==='Standby'?'Simulate Hey Parallax':'Cancel voice simulation',undefined,'mic')+
+    control('scan','awareness','Toggle simulated screen context',state.aware)+
+    control('pointer','pointer','Toggle Parallax pointer',state.pointer)+
+    control('panel-right','expand',state.expanded?'Collapse conversation':'Expand conversation',state.expanded)+'</div>';
+}
+
+function guide(mode) {
+  if (!state.pointer) return '';
+  const [x,y] = mode.points[state.step];
+  return '<div class="guide" style="--x:'+x+'%;--y:'+y+'%"><div class="guide-tip"><span>'+ (state.step+1)+'/3 · '+mode.steps[state.step]+'</span>'+control('chevron-right','step','Next guidance step')+'</div><span class="ai-pointer">'+svg('pointer')+'<b>Parallax AI</b></span></div>';
+}
+
+function coaching(mode) {
+  if (!state.coach) return '';
+  return '<div class="coach"><span class="insight-mark">'+svg('activity')+'</span><div><strong>'+mode.title+'</strong><p>'+mode.coach+'</p><button class="text-button" data-action="review">Show me</button></div>'+control('x','dismiss','Dismiss coaching')+'</div>';
+}
+
+function scene(mode) {
+  if (state.mode==='Coding') return '<div class="editor"><small>score.ts</small><pre><b>function</b> sumScores(scores: number[]) {\n  let total = 0;\n  <b>for</b> (let i = 0; i &lt;= scores.length; i++) {\n    total += scores[i];\n  }\n  return total;\n}</pre><small>Sample output · NaN</small></div>';
+  if (state.mode==='General') return '<div class="editor"><small>Demo checklist</small><pre>□ Write the opening line\n□ Show the request flow\n□ Preview the coaching card</pre></div>';
+  return '<div class="hud"><span>SPD 312 km/h</span><span>ALT 1,240 m</span></div>';
+}
+
+function conversation(mode) {
+  const messages = state.conversations[state.mode] || [[mode.question, mode.reply]];
+  const history = messages.map(([question,answer]) =>
+    '<div class="bubble user">'+escapeHtml(question)+'</div><div class="bubble assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div>').join('');
+  const thumbnail = state.mode==='Gaming' ? '<img class="thumb" src="public/flight.jpg" alt="Simulated cockpit preview">' : '<span class="thumb">'+svg(mode.symbol)+'</span>';
+  return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><span class="assistant-mark">'+svg('aperture')+'</span><span><strong>Parallax</strong><small>Conversation</small></span>'+control('panel-right','expand','Collapse conversation')+'</div>'+
+    '<div class="context">'+(state.aware?thumbnail:'<span class="thumb">'+svg('monitor')+'</span>')+'<div><strong>'+ (state.aware ? mode.app : 'Context paused')+'</strong><small>'+ (state.aware ? 'Simulated application context' : 'Enable context in the toolbar')+'</small></div></div>'+
+    '<div class="messages" aria-live="polite">'+history+(state.voice==='Thinking'?'<small>Thinking…</small>':'')+'</div>'+
+    '<div class="compose"><div class="quick"><button data-action="walkthrough">Find a walkthrough</button><button data-action="demo-coach">Preview coaching</button></div><form class="composer"><input aria-label="Message Parallax" name="prompt" placeholder="Ask Parallax…" autocomplete="off">'+control('mic','voice','Simulate a voice request')+'<button type="submit" class="icon-button send" aria-label="Send message">'+svg('arrow-up')+'</button></form><small class="chat-note">Scripted replies · Alt + Space to simulate activation</small></div></aside>';
+}
+
+function workspace() {
+  const mode=modes[state.mode];
+  const tabs='<div class="tabs" aria-label="Assistance mode">'+Object.entries(modes).map(([name,example])=>'<button data-mode="'+name+'" class="'+(state.mode===name?'selected':'')+'" aria-pressed="'+(state.mode===name)+'">'+svg(example.symbol)+name+'</button>').join('')+'</div>';
+  return header(state.page==='Overview'?'Session overview':state.mode+' session','Explore a simulated session with Parallax.',tabs)+
+    '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Simulated workspace"><div class="frame-bar"><span class="inline">'+svg(mode.symbol)+'<span><strong>'+mode.app+'</strong><br><small>'+mode.detail+'</small></span></span><button class="outline" data-action="demo-coach">Preview coaching</button></div>'+
+    '<div class="scene '+state.mode.toLowerCase()+'">'+scene(mode)+'<span class="scene-tag">SIMULATED VIEW</span>'+guide(mode)+coaching(mode)+toolbar()+'</div></section>'+
+    (state.expanded?conversation(mode):'')+'</div><section class="observation"><span class="insight-mark">'+svg('activity')+'</span><div><strong>Recent observation</strong><p>'+mode.observation+'</p></div><button class="text-button" data-action="review">Review on screen →</button></section>';
+}
+
+function settingsPage() {
+  return header('Settings','Preview preferences for activation, privacy, and the overlay.')+'<div class="preset-list">'+settings.map(([group, rows])=>
+    '<h2>'+group+'</h2>'+rows.map(([title,description,options])=>{
+      const current=state.prefs[title] ?? (Array.isArray(options)?options[0]:options);
+      const widget=Array.isArray(options)?'<select aria-label="'+title+'" data-pref="'+title+'">'+options.map(option=>'<option'+(current===option?' selected':'')+'>'+option+'</option>').join('')+'</select>':
+        typeof options==='boolean'?'<button class="switch" role="switch" aria-label="'+title+'" aria-checked="'+current+'" data-pref="'+title+'"></button>':'<kbd class="shortkey">'+options+'</kbd>';
+      return '<div class="row"><div><strong>'+title+'</strong><small>'+description+'</small></div>'+widget+'</div>';
+    }).join('')).join('')+'</div>';
+}
+
+function summaryPage(insights) {
+  const page=insights?'Behavioral insights':'Session history';
+  return header(page,insights?'Patterns from the simulated practice sessions.':'Reopen a sample session to review where you left off.')+
+    '<div class="preset-list">'+Object.entries(modes).map(([name, mode])=>'<div class="row"><div class="inline"><span class="insight-mark">'+svg(mode.symbol)+'</span><div><strong>'+(insights?mode.title:mode.app)+'</strong><small>'+(insights?mode.observation:mode.detail)+'</small></div></div><button class="outline" data-mode="'+name+'" '+(insights?'data-review':'')+'>'+(insights?'Review':'Open session')+'</button></div>').join('')+'</div>';
+}
+
+function render() {
+  const draft=main.querySelector('input[name=prompt]')?.value;
+  const focused=document.activeElement;
+  const focusSelector=main.contains(focused) && focused.dataset.action
+    ? '[data-action="'+focused.dataset.action+'"]'
+    : main.contains(focused) && focused.dataset.pref ? '[data-pref="'+focused.dataset.pref+'"]'
+    : focused?.name==='prompt' ? 'input[name=prompt]' : null;
+  document.querySelectorAll('[data-page]').forEach(button=>{
+    button.classList.toggle('active',button.dataset.page===state.page);
+    if (button.dataset.page===state.page) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  });
+  main.innerHTML=state.page==='Settings'?settingsPage():
+    state.page==='Session history'?summaryPage(false):
+    state.page==='Behavioral insights'?summaryPage(true):workspace();
+  const input=main.querySelector('input[name=prompt]');
+  if (draft && input) input.value=draft;
+  if (focusSelector) main.querySelector(focusSelector)?.focus({preventScroll:true});
+  const messages=main.querySelector('.messages');
+  if (messages) messages.scrollTop=messages.scrollHeight;
+}
+
+function stopVoice() {
+  timers.forEach(clearTimeout);
+  timers=[];
+  state.voice='Standby';
+}
+
+function remember(question, answer) {
+  const mode=modes[state.mode];
+  const history=state.conversations[state.mode] ??= [[mode.question,mode.reply]];
+  history.push([question,answer]);
+}
+
+function activate() {
+  if (state.voice!=='Standby') {
+    stopVoice();
+    render();
+    return;
+  }
+  if (!main.querySelector('.scene')) state.page='Overview';
+  state.voice='Listening';
+  render();
+  const mode=modes[state.mode];
+  timers.push(setTimeout(()=>{
+    state.voice=state.aware?'Observing':'Thinking';
+    render();
+  },1000),setTimeout(()=>{
+    state.voice='Thinking';
+    render();
+  },1750),setTimeout(()=>{
+    state.voice='Speaking';
+    state.expanded=true;
+    const answer=state.aware ? mode.reply : 'Screen context is paused. Turn on simulated context to review the current scene.';
+    remember('Hey Parallax, review this moment.',answer);
+    state.coach=Boolean(state.prefs['Proactive coaching'] && state.prefs['Coaching frequency']!=='Off' && state.aware);
+    render();
+  },2550),setTimeout(()=>{
+    stopVoice();
+    render();
+  },5050));
+}
+
+function setMode(mode) {
+  stopVoice();
+  state.mode=mode;
+  state.step=0;
+  state.coach=false;
+  state.pointer=false;
+}
+
+document.querySelectorAll('[data-icon]').forEach(element=>element.innerHTML=svg(element.dataset.icon));
+document.querySelectorAll('[data-symbol]').forEach(element=>element.insertAdjacentHTML('afterbegin',svg(element.dataset.symbol)));
+
+document.addEventListener('click',event=>{
+  const button=event.target.closest('button');
+  if (!button) return;
+  const {page,mode,action,pref}=button.dataset;
+  if (button.id==='reset') {
+    stopVoice();
+    state=fresh();
+  }
+  if (page) {
+    stopVoice();
+    state.page=page;
+    if (modes[page]) setMode(page);
+  }
+  if (mode) {
+    if (state.mode!==mode) setMode(mode);
+    state.page=state.page==='Overview'?'Overview':mode;
+    if (button.hasAttribute('data-review')) state.pointer=true;
+  }
+  if (pref) {
+    state.prefs[pref]=button.getAttribute('aria-checked')!=='true';
+    if (pref==='Screen capture') state.aware=state.prefs[pref];
+  }
+  const example=modes[state.mode];
+  switch (action) {
+    case 'voice': activate(); return;
+    case 'awareness': state.aware=!state.aware; break;
+    case 'pointer': state.pointer=!state.pointer; break;
+    case 'expand': state.expanded=!state.expanded; break;
+    case 'demo-coach': state.coach=!state.coach; break;
+    case 'dismiss': state.coach=false; break;
+    case 'step': {
+      state.step=(state.step+1)%example.steps.length;
+      const [x,y]=example.points[state.step];
+      const highlight=main.querySelector('.guide');
+      highlight.style.setProperty('--x',x+'%');
+      highlight.style.setProperty('--y',y+'%');
+      highlight.querySelector('.guide-tip span').textContent=(state.step+1)+'/3 · '+example.steps[state.step];
+      return;
+    }
+    case 'review':
+      state.pointer=true; state.step=0; state.coach=false; break;
+    case 'walkthrough':
+      remember('Find a walkthrough for this.', 'Sample search · '+example.guide+'\n'+example.walkthrough);
+      break;
+  }
+  if (page || mode || action || pref || button.id==='reset') render();
+});
+
+main.addEventListener('change',event=>{
+  const select=event.target.closest('select[data-pref]');
+  if (select) state.prefs[select.dataset.pref]=select.value;
+});
+
+main.addEventListener('submit',event=>{
+  event.preventDefault();
+  const input=event.target.elements.prompt;
+  const question=input.value.trim();
+  if (!question) return;
+  const example=modes[state.mode];
+  const answer=/walkthrough|guide|search/i.test(question)
+    ? 'Sample search · '+example.guide+'\n'+example.walkthrough
+    : state.aware ? example.reply : 'Screen context is paused. Enable simulated context to review this scene.';
+  remember(question,answer);
+  input.value='';
+  render();
+  main.querySelector('input[name=prompt]')?.focus();
+});
+
+document.addEventListener('keydown',event=>{
+  if (event.altKey && event.code==='Space') {
+    event.preventDefault();
+    if (!event.repeat) activate();
+  }
+});
+render();
