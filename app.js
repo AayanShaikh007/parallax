@@ -107,13 +107,13 @@ function control(icon, action, label, pressed, kind='') {
   return '<button type="button" class="icon-button '+kind+'" data-action="'+action+'" title="'+label+'" aria-label="'+label+'"'+(pressed === undefined ? '' : ' aria-pressed="'+pressed+'"')+'>'+svg(icon)+'</button>';
 }
 
-function header(title, description, extra='') {
-  return '<div class="page-header"><div><h1>'+title+'</h1><p>'+description+'</p></div>'+extra+'</div>';
+function header(title, description) {
+  return '<div class="page-header"><h1>'+title+'</h1><p>'+description+'</p></div>';
 }
 
 function toolbar() {
   const wave = [8,13,19,11,17,9,13].map((height,i) => '<i style="--height:'+height+'px;--delay:-'+(i*95)+'ms"></i>').join('');
-  return '<div class="overlay" '+(state.prefs['Overlay appearance']==='Solid'?'style="background:#171620"':'')+'><div class="status" aria-live="polite"><span class="wave '+(state.voice==='Standby'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+state.voice+'</div><span class="divider"></span>'+
+  return '<div class="overlay'+(state.prefs['Overlay appearance']==='Solid'?' solid':'')+'"><div class="status" aria-live="polite"><span class="wave '+(state.voice==='Standby'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+state.voice+'</div><span class="divider"></span>'+
     control(state.voice==='Listening'?'mic-off':'mic','voice',state.voice==='Standby'?'Simulate Hey Parallax':'Cancel voice simulation',undefined,'mic')+
     control('scan','awareness','Toggle simulated screen context',state.aware)+
     control('pointer','pointer','Toggle Parallax pointer',state.pointer)+
@@ -123,7 +123,7 @@ function toolbar() {
 function guide(mode) {
   if (!state.pointer) return '';
   const [x,y] = mode.points[state.step];
-  return '<div class="guide" style="--x:'+x+'%;--y:'+y+'%"><div class="guide-tip"><span>'+ (state.step+1)+'/3 · '+mode.steps[state.step]+'</span>'+control('chevron-right','step','Next guidance step')+'</div><span class="ai-pointer">'+svg('pointer')+'<b>Parallax AI</b></span></div>';
+  return '<div class="guide" style="--x:'+x+'%;--y:'+y+'%"><div class="guide-tip"><span>'+ (state.step+1)+'/3 · '+mode.steps[state.step]+'</span>'+control('chevron-right','step','Next guidance step')+'</div><span class="ai-pointer">'+svg('pointer')+'<b>Parallax</b></span></div>';
 }
 
 function coaching(mode) {
@@ -140,21 +140,20 @@ function scene(mode) {
 function conversation(mode) {
   const messages = state.conversations[state.mode] || [[mode.question, mode.reply]];
   const history = messages.map(([question,answer]) =>
-    '<div class="bubble user">'+escapeHtml(question)+'</div><div class="bubble assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div>').join('');
+    '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div></article>').join('');
   const thumbnail = state.mode==='Gaming' ? '<img class="thumb" src="public/flight.jpg" alt="Simulated cockpit preview">' : '<span class="thumb">'+svg(mode.symbol)+'</span>';
-  return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><span class="assistant-mark">'+svg('aperture')+'</span><span><strong>Parallax</strong><small>Conversation</small></span>'+control('panel-right','expand','Collapse conversation')+'</div>'+
-    '<div class="context">'+(state.aware?thumbnail:'<span class="thumb">'+svg('monitor')+'</span>')+'<div><strong>'+ (state.aware ? mode.app : 'Context paused')+'</strong><small>'+ (state.aware ? 'Simulated application context' : 'Enable context in the toolbar')+'</small></div></div>'+
+  return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
+    '<div class="context">'+(state.aware?thumbnail:'<span class="thumb">'+svg('monitor')+'</span>')+'<div><strong>'+ (state.aware ? mode.app : 'Context paused')+'</strong><small>'+ (state.aware ? 'Attached context' : 'Enable context in the toolbar')+'</small></div></div>'+
     '<div class="messages" aria-live="polite">'+history+(state.voice==='Thinking'?'<small>Thinking…</small>':'')+'</div>'+
-    '<div class="compose"><div class="quick"><button data-action="walkthrough">Find a walkthrough</button><button data-action="demo-coach">Preview coaching</button></div><form class="composer"><input aria-label="Message Parallax" name="prompt" placeholder="Ask Parallax…" autocomplete="off">'+control('mic','voice','Simulate a voice request')+'<button type="submit" class="icon-button send" aria-label="Send message">'+svg('arrow-up')+'</button></form><small class="chat-note">Scripted replies · Alt + Space to simulate activation</small></div></aside>';
+    '<div class="compose"><div class="quick"><button data-action="walkthrough">Find a walkthrough '+svg('chevron-right')+'</button></div><form class="composer"><input aria-label="Message Parallax" name="prompt" placeholder="Ask Parallax…" autocomplete="off">'+control('mic','voice','Simulate a voice request')+'<button type="submit" class="icon-button send" aria-label="Send message">'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>Alt</kbd> <kbd>Space</kbd> to activate</small></div></aside>';
 }
 
 function workspace() {
   const mode=modes[state.mode];
-  const tabs='<div class="tabs" aria-label="Assistance mode">'+Object.entries(modes).map(([name,example])=>'<button data-mode="'+name+'" class="'+(state.mode===name?'selected':'')+'" aria-pressed="'+(state.mode===name)+'">'+svg(example.symbol)+name+'</button>').join('')+'</div>';
-  return header(state.page==='Overview'?'Session overview':state.mode+' session','Explore a simulated session with Parallax.',tabs)+
-    '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Simulated workspace"><div class="frame-bar"><span class="inline">'+svg(mode.symbol)+'<span><strong>'+mode.app+'</strong><br><small>'+mode.detail+'</small></span></span><button class="outline" data-action="demo-coach">Preview coaching</button></div>'+
-    '<div class="scene '+state.mode.toLowerCase()+'">'+scene(mode)+'<span class="scene-tag">SIMULATED VIEW</span>'+guide(mode)+coaching(mode)+toolbar()+'</div></section>'+
-    (state.expanded?conversation(mode):'')+'</div><section class="observation"><span class="insight-mark">'+svg('activity')+'</span><div><strong>Recent observation</strong><p>'+mode.observation+'</p></div><button class="text-button" data-action="review">Review on screen →</button></section>';
+  return '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Simulated workspace"><div class="frame-bar"><div class="session-name">'+svg(mode.symbol)+'<div><h1>'+mode.app+'</h1><small>'+mode.detail+'</small></div></div><button class="outline" data-action="demo-coach" aria-pressed="'+state.coach+'">Preview coaching</button></div>'+
+    '<div class="scene '+state.mode.toLowerCase()+'">'+scene(mode)+guide(mode)+coaching(mode)+toolbar()+'</div>'+
+    '<section class="observation">'+svg('activity')+'<p><strong>Last observation</strong> '+mode.observation+'</p><button class="text-button" data-action="review">Review '+svg('chevron-right')+'</button></section></section>'+
+    (state.expanded?conversation(mode):'')+'</div>';
 }
 
 function settingsPage() {
