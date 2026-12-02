@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const port = 4178;
@@ -13,13 +13,18 @@ const transcription = process.env.AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT || '';
 const key = process.env.AZURE_OPENAI_API_KEY;
 const token = process.env.AZURE_OPENAI_AD_TOKEN;
 const rawEndpoint = process.env.AZURE_OPENAI_ENDPOINT;
-const endpoint = rawEndpoint ? new URL(rawEndpoint) : null;
 const azureHost = /^[a-z0-9-]+\.(openai|services\.ai)\.azure\.com$/i;
-if (endpoint && (endpoint.protocol !== 'https:' || !azureHost.test(endpoint.hostname) ||
-    endpoint.port || endpoint.username || endpoint.password)) {
-  throw new Error('AZURE_OPENAI_ENDPOINT must be an HTTPS Azure OpenAI resource endpoint.');
+const candidate = rawEndpoint ? URL.parse(rawEndpoint) : null;
+const endpoint = candidate?.protocol === 'https:' && azureHost.test(candidate.hostname) &&
+  !candidate.port && !candidate.username && !candidate.password ? candidate : null;
+const setupIssues = [];
+if (!endpoint) {
+  setupIssues.push(rawEndpoint
+    ? 'AZURE_OPENAI_ENDPOINT must be an HTTPS Azure OpenAI resource endpoint.'
+    : 'AZURE_OPENAI_ENDPOINT is missing.');
 }
-const configured = Boolean(endpoint && (key || token));
+if (!key && !token) setupIssues.push('Set AZURE_OPENAI_API_KEY or AZURE_OPENAI_AD_TOKEN.');
+const configured = setupIssues.length === 0;
 
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
@@ -59,7 +64,7 @@ async function bodyBytes(request, limit) {
 }
 
 async function azure(path, body, signal, mediaType) {
-  if (!configured) throw new HttpError(503, 'Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY, then relaunch.');
+  if (!configured) throw new HttpError(503, setupIssues.join(' '));
   const headers = token ? {Authorization: 'Bearer ' + token} : {'api-key': key};
   if (mediaType) headers['Content-Type'] = mediaType;
   let response;
@@ -83,7 +88,23 @@ async function azure(path, body, signal, mediaType) {
     };
     throw new HttpError(response.status === 429 ? 429 : 502, messages[response.status] || 'Azure returned an error.');
   }
-  return response.json();
+  try {
+    return await response.json();
+  } catch (error) {
+    if (error.name === 'TimeoutError') throw new HttpError(504, 'Azure took too long. Try again.');
+    throw new HttpError(502, 'Azure returned an unreadable response.');
+  }
+}
+
+async function checkConnection(_request, signal) {
+  const result = await azure('chat/completions', JSON.stringify({
+    model: deployment, max_tokens: 12,
+    messages: [{role: 'user', content: 'Reply only with: ready'}]
+  }), signal, 'application/json');
+  if (!result.choices?.[0]?.message?.content?.trim()) {
+    throw new HttpError(502, 'Azure responded without a usable chat message.');
+  }
+  return {deployment};
 }
 
 async function chat(request, signal) {
@@ -133,7 +154,13 @@ async function transcribe(request, signal) {
   return {text: typeof result.text === 'string' ? result.text.trim() : ''};
 }
 
-const server = createServer(async (request, response) => {
+const api = new Map([
+  ['/api/chat', chat],
+  ['/api/transcribe', transcribe],
+  ['/api/check', checkConnection]
+]);
+
+export async function handleRequest(request, response) {
   if (request.headers.host !== '127.0.0.1:' + port ||
       (request.headers.origin && request.headers.origin !== origin)) {
     json(response, 403, {error: 'Parallax only accepts requests from its local window.'});
@@ -141,10 +168,10 @@ const server = createServer(async (request, response) => {
   }
   const route = new URL(request.url, origin).pathname;
   if (request.method === 'GET' && route === '/api/status') {
-    json(response, 200, {configured, deployment, transcription: Boolean(transcription && configured)});
+    json(response, 200, {app: 'Parallax', configured, deployment, setupIssues, transcription: Boolean(transcription && configured)});
     return;
   }
-  if (request.method === 'POST' && ['/api/chat', '/api/transcribe'].includes(route)) {
+  if (request.method === 'POST' && api.has(route)) {
     if (request.headers.origin !== origin || request.headers['x-parallax'] !== 'request') {
       json(response, 403, {error: 'This request must come from the Parallax app.'});
       return;
@@ -152,8 +179,8 @@ const server = createServer(async (request, response) => {
     const controller = new AbortController();
     response.once('close', () => controller.abort());
     try {
-      const result = await (route === '/api/chat' ? chat : transcribe)(request, controller.signal);
-      json(response, 200, result);
+      const result = await api.get(route)(request, controller.signal);
+      if (!response.destroyed) json(response, 200, result);
     } catch (error) {
       if (!response.destroyed) json(response, error.status || 500, {error: error.status ? error.message : 'Parallax could not finish the request.'});
     }
@@ -170,34 +197,46 @@ const server = createServer(async (request, response) => {
     return;
   }
   json(response, 404, {error: 'Not found.'});
-});
+}
 
 function openWindow() {
   if (!process.argv.includes('--open')) return;
   const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].filter(Boolean)
     .map(folder => join(folder, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find(existsSync);
-  if (!edge) return;
+  if (!edge) {
+    console.log('Open ' + origin + ' in Edge or Chrome.');
+    return;
+  }
   const window = spawn(edge, ['--app=' + origin, '--window-size=1440,910'], {detached: true, stdio: 'ignore'});
   window.on('error', () => console.log('Open ' + origin + ' in your browser.'));
   window.unref();
 }
 
-server.on('error', async error => {
-  if (error.code === 'EADDRINUSE' && process.argv.includes('--open')) {
-    try {
-      const response = await fetch(origin + '/api/status', {signal: AbortSignal.timeout(1500)});
-      const status = response.ok && await response.json();
-      if (status && typeof status.configured === 'boolean' && typeof status.deployment === 'string') {
-        openWindow();
-        return;
-      }
-    } catch {}
-  }
-  console.error('Parallax could not start: ' + error.code);
-  process.exitCode = 1;
-});
+function start() {
+  const server = createServer(handleRequest);
+  server.on('error', async error => {
+    if (error.code === 'EADDRINUSE' && process.argv.includes('--open')) {
+      try {
+        const response = await fetch(origin + '/api/status', {signal: AbortSignal.timeout(1500)});
+        const status = response.ok && await response.json();
+        if (status?.app === 'Parallax') {
+          openWindow();
+          return;
+        }
+      } catch {}
+    }
+    console.error('Parallax could not start: ' + error.code);
+    if (error.code === 'EADDRINUSE') {
+      console.error('Port ' + port + ' is already in use. Close the previous Parallax terminal or the other app using that port.');
+    }
+    process.exitCode = 1;
+  });
 
-server.listen(port, '127.0.0.1', () => {
-  console.log('Parallax is running at ' + origin);
-  openWindow();
-});
+  server.listen(port, '127.0.0.1', () => {
+    console.log('Parallax is running at ' + origin);
+    if (setupIssues.length) console.log('Open Settings to review Azure setup.');
+    openWindow();
+  });
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) start();

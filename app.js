@@ -183,6 +183,7 @@ function workspace() {
 }
 
 function settingsPage() {
+  if (live.info.online) return liveSettingsPage();
   return header('Settings','Preview preferences for activation, privacy, and the overlay.')+'<div class="preset-list">'+settings.map(([group, rows])=>
     '<h2>'+group+'</h2>'+rows.map(([title,description,options])=>{
       const current=state.prefs[title] ?? (Array.isArray(options)?options[0]:options);
@@ -192,8 +193,27 @@ function settingsPage() {
     }).join('')).join('')+'</div>';
 }
 
+function liveSettingsPage() {
+  const {info, diagnostics} = live;
+  const setup = info.setupIssues.map(issue => '<p class="setup-issue">'+escapeHtml(issue)+'</p>').join('');
+  return header('Settings','Check what this installation can use before starting a session.')+
+    '<div class="preset-list"><h2>Foundry</h2><div class="row"><div><strong>'+escapeHtml(info.deployment)+'</strong><small>Send a short test prompt to Azure. Screen and mic data stay out of the check.</small></div><button class="outline" data-action="check-azure" '+(!info.configured || diagnostics.checking?'disabled':'')+'>Test connection</button></div>'+
+    '<div class="diagnostic-result" role="status">'+(setup || escapeHtml(diagnostics.azure))+'</div>'+
+    '<h2>Voice</h2><div class="row"><div><strong>On-device speech</strong><small>Required for “Hey Parallax.” Check whether this browser has English recognition installed.</small></div><div class="diagnostic-actions"><button class="outline" data-action="check-speech">Check support</button><button class="outline" data-action="install-speech">Set up speech</button></div></div>'+
+    '<div class="diagnostic-result" role="status">'+escapeHtml(live.notice || diagnostics.speech || (info.transcription?'Azure transcription is configured for push-to-talk and calls.':'Push-to-talk and calls also use local speech on this installation.'))+'</div>'+
+    '<h2>Screen sharing</h2><div class="row"><div><strong>'+(live.sharing?'Sharing is on':'Sharing is off')+'</strong><small>Manage sharing from the workspace. Parallax sends one frame per question while sharing is on.</small></div>'+(live.sharing?'<button class="outline" data-action="share">Stop sharing</button>':'')+'</div></div>';
+}
+
 function summaryPage(insights) {
   const page=insights?'Behavioral insights':'Session history';
+  if (live.info.online) {
+    if (insights) return header(page,'Live coaching is unavailable in this build.');
+    const sessions = Object.keys(modes).filter(name => state.conversations[name]?.length);
+    return header(page,'Conversations from this launch.')+'<div class="preset-list">'+
+      (sessions.length ? sessions.map(name => '<div class="row"><div><strong>'+name+'</strong><small>'+
+        state.conversations[name].length+' completed '+(state.conversations[name].length === 1 ? 'exchange' : 'exchanges')+'</small></div><button class="outline" data-mode="'+name+'">Open session</button></div>').join('') :
+        '<p class="empty-conversation">Your first conversation will appear here.</p>')+'</div>';
+  }
   return header(page,insights?'Patterns from the simulated practice sessions.':'Reopen a sample session to review where you left off.')+
     '<div class="preset-list">'+Object.entries(modes).map(([name, mode])=>'<div class="row"><div class="inline"><span class="insight-mark">'+svg(mode.symbol)+'</span><div><strong>'+(insights?mode.title:mode.app)+'</strong><small>'+(insights?mode.observation:mode.detail)+'</small></div></div><button class="outline" data-mode="'+name+'" '+(insights?'data-review':'')+'>'+(insights?'Review':'Open session')+'</button></div>').join('')+'</div>';
 }
@@ -223,6 +243,8 @@ function render() {
   connection.textContent = live.info.online
     ? live.info.configured ? (live.phase || 'Live')+' · '+live.info.deployment : 'Azure setup required'
     : 'Simulation';
+  document.querySelector('#stop-activity').hidden = !(live.calling || live.wake || live.phase);
+  document.querySelector('#stop-sharing').hidden = !live.sharing;
 }
 
 function stopVoice() {
@@ -307,6 +329,9 @@ document.addEventListener('click',event=>{
     case 'wake': void live.toggleWake(); return;
     case 'share': void live.toggleScreen(); return;
     case 'install-speech': void live.installSpeech(); return;
+    case 'check-azure': void live.checkConnection(); return;
+    case 'check-speech': void live.checkSpeech(); return;
+    case 'stop-activity': live.stop(); render(); return;
     case 'voice': activate(); return;
     case 'awareness': state.aware=!state.aware; break;
     case 'pointer': state.pointer=!state.pointer; break;

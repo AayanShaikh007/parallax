@@ -244,3 +244,13 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
 @media (prefers-reduced-motion: reduce) {
   .welcome[open] { animation: none; }
 }
+.diagnostic-result { min-height: 32px; padding: 8px 0 5px; color: var(--muted); }
+.diagnostic-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.setup-issue { color: #f3ca91; }
+.outline:disabled { opacity: .5; cursor: default; }
+@media (max-width: 520px) {
+  .top { padding-inline: 8px; }
+  .top-right { gap: 4px; }
+  .session-stop { padding-inline: 5px; font-size: 11px; }
+  .top:has(.session-stop:not([hidden])) .connection { display: none; }
+}

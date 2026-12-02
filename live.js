@@ -1,7 +1,8 @@
 const live = (() => {
   const permissionOptions = {langs: ['en-US'], processLocally: true};
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const info = {online: false, configured: false, deployment: '', transcription: false};
+  const info = {online: false, configured: false, deployment: '', transcription: false, setupIssues: []};
+  const diagnostics = {azure: 'Ready to test', speech: '', checking: false};
   let sharing, video, preview = '', request, mic, recognizer, listening;
   let wake = false, calling = false, pressed = false, phase = '';
   let generation = 0;
@@ -32,9 +33,37 @@ const live = (() => {
       method: 'POST', body, signal,
       headers: {'Content-Type': type, 'X-Parallax': 'request'}
     });
-    const result = await response.json();
+    const result = await response.json().catch(() => {
+      throw new Error('The local Parallax server returned an unexpected response. Relaunch the app.');
+    });
     if (!response.ok) throw new Error(result.error || 'The request failed.');
     return result;
+  }
+
+  async function checkConnection() {
+    if (diagnostics.checking) return;
+    diagnostics.checking = true;
+    diagnostics.azure = 'Checking Azure…';
+    render();
+    try {
+      const result = await post('/api/check', '{}', 'application/json', AbortSignal.timeout(35000));
+      diagnostics.azure = result.deployment + ' answered the test request.';
+    } catch (error) {
+      diagnostics.azure = error.name === 'TimeoutError' ? 'The connection check timed out.' : error.message;
+    } finally {
+      diagnostics.checking = false;
+      render();
+    }
+  }
+
+  async function checkSpeech() {
+    try {
+      await prepareLocal(false);
+      diagnostics.speech = 'On-device English speech is available.';
+    } catch (error) {
+      diagnostics.speech = error.message;
+    }
+    render();
   }
 
   function releaseScreen() {
@@ -68,6 +97,7 @@ const live = (() => {
         render();
       });
       await video.play();
+      if (!running(id) || sharing !== stream) return;
       preview = capture();
       update(phase);
     } catch (error) {
@@ -114,7 +144,7 @@ const live = (() => {
   }
 
   async function ask(question, spoken = false) {
-    if (request || !question.trim()) return;
+    if (request || !question.trim()) return false;
     const id = generation;
     const targetMode = state.mode;
     const current = {controller: new AbortController()};
@@ -132,13 +162,15 @@ const live = (() => {
       ]).slice(-8);
       update('Thinking');
       const result = await post('/api/chat', JSON.stringify({question, image: sharing ? preview : '', history}), 'application/json', signal);
-      if (!running(id) || signal.aborted) return;
+      if (!running(id) || signal.aborted) return false;
       (state.conversations[targetMode] ??= []).push([question, result.answer]);
       state.expanded = true;
       update(spoken ? 'Speaking' : '');
       if (spoken) await speak(result.answer, signal);
+      return running(id) && !signal.aborted;
     } catch (error) {
       if (running(id) && !signal.aborted) notice = error.message;
+      return false;
     } finally {
       if (request === current) request = undefined;
       if (running(id) && !signal.aborted) update('', notice);
@@ -270,7 +302,8 @@ const live = (() => {
     if (!running(id) || (hold && !pressed)) return;
     update('Listening');
     const question = info.transcription ? await record(id, hold) : await localListen({hold});
-    if (running(id) && question) await ask(question, true);
+    if (!running(id) || !question) return;
+    if (!await ask(question, true) && running(id)) throw new Error(notice || 'The voice request did not finish.');
   }
 
   function stop({screen = false, keepWake = false} = {}) {
@@ -296,8 +329,8 @@ const live = (() => {
         if (!running(id) || !wake) return;
         if (heard.startsWith('wake:')) {
           const question = heard.slice(5);
-          if (question) await ask(question, true);
-          else await voiceTurn(id);
+          if (question && !await ask(question, true) && running(id)) throw new Error(notice || 'The voice request did not finish.');
+          if (!question) await voiceTurn(id);
         }
         if (running(id)) await new Promise(resolve => setTimeout(resolve, 250));
       }
@@ -314,6 +347,7 @@ const live = (() => {
     if (!info.configured) { update('', 'Connect Azure before enabling the wake word.'); return; }
     stop();
     wake = true;
+    update('Starting wake word');
     void wakeLoop(generation);
   }
 
@@ -328,6 +362,7 @@ const live = (() => {
     if (!info.configured) { update('', 'Connect Azure before starting a call.'); return; }
     stop({keepWake: true});
     calling = true;
+    update('Starting call');
     const id = generation;
     try {
       while (running(id) && calling) {
@@ -380,7 +415,7 @@ const live = (() => {
 
   window.addEventListener('pagehide', () => stop({screen: true}));
   return {
-    info, initialize, ask, toggleScreen, toggleWake, toggleCall, holdStart, holdEnd, stop, installSpeech,
+    info, diagnostics, initialize, ask, toggleScreen, toggleWake, toggleCall, holdStart, holdEnd, stop, installSpeech, checkConnection, checkSpeech,
     get phase() { return phase; },
     get notice() { return notice; },
     get sharing() { return Boolean(sharing); },

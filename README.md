@@ -22,6 +22,8 @@ The key and token are read by the local server. Keep them out of the URL, browse
 
 The first launch opens a three-step tour. Skip it or finish it to enter the workspace. Use the question-mark button in the title bar to reopen it later.
 
+Start in **Settings** and click **Test connection** to send a short text-only prompt to Foundry. **Check support** reports whether on-device English recognition is available without starting the microphone. The title bar shows **Stop activity** and **Stop sharing** whenever those controls apply, including while Settings or History is open.
+
 1. Type a question and send it. Check for a real answer in the conversation pane.
 2. Choose **Share window** and select a game or editor. Ask a question about that screen. The browser keeps the selected window shared locally until you stop sharing. Parallax sends the latest JPEG only when you submit a question.
 3. Choose **Enable local speech** if your browser supports on-device English recognition. Hold the purple mic or **F9** while the app is focused to talk.
@@ -31,3 +33,7 @@ The first launch opens a three-step tour. Skip it or finish it to enter the work
 Wake-word detection uses on-device browser recognition and requires browser support plus the English language pack. Push-to-talk and call mode can also use a configured Azure transcription deployment. In that mode, only completed speech turns are sent to Azure. The standard GPT-4o chat deployment serves text and image questions and is configured separately from transcription.
 
 The overlay and keyboard shortcut operate in the app window. Global shortcuts, always-on-top game overlays, live walkthrough search, and proactive coaching remain prototype features. Open **index.html** directly for the original offline simulation with mock coaching and visual guidance.
+
+## Offline checks
+
+Run `node --test` from this folder to verify the local request handler using mocked Foundry responses. These tests use no credentials or network access.
