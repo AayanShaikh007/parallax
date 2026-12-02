@@ -113,6 +113,10 @@ function header(title, description) {
 
 function toolbar() {
   const wave = [8,13,19,11,17,9,13].map((height,i) => '<i style="--height:'+height+'px;--delay:-'+(i*95)+'ms"></i>').join('');
+  if (live.info.online) return '<div class="overlay'+(state.prefs['Overlay appearance']==='Solid'?' solid':'')+'"><div class="status" aria-live="polite"><span class="wave '+(!live.phase || live.phase==='Wake word on'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+(live.phase || 'Standby')+'</div><span class="divider"></span>'+
+    control('mic','hold','Hold to talk (F9)',undefined,'mic')+
+    control('scan','share',live.sharing?'Stop sharing':'Share a window or display',live.sharing)+
+    control('panel-right','expand',state.expanded?'Collapse conversation':'Expand conversation',state.expanded)+'</div>';
   return '<div class="overlay'+(state.prefs['Overlay appearance']==='Solid'?' solid':'')+'"><div class="status" aria-live="polite"><span class="wave '+(state.voice==='Standby'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+state.voice+'</div><span class="divider"></span>'+
     control(state.voice==='Listening'?'mic-off':'mic','voice',state.voice==='Standby'?'Simulate Hey Parallax':'Cancel voice simulation',undefined,'mic')+
     control('scan','awareness','Toggle simulated screen context',state.aware)+
@@ -138,6 +142,7 @@ function scene(mode) {
 }
 
 function conversation(mode) {
+  if (live.info.online) return liveConversation();
   const messages = state.conversations[state.mode] || [[mode.question, mode.reply]];
   const history = messages.map(([question,answer]) =>
     '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div></article>').join('');
@@ -148,11 +153,29 @@ function conversation(mode) {
     '<div class="compose"><div class="quick"><button data-action="walkthrough">Find a walkthrough '+svg('chevron-right')+'</button></div><form class="composer"><input aria-label="Message Parallax" name="prompt" placeholder="Ask Parallax…" autocomplete="off">'+control('mic','voice','Simulate a voice request')+'<button type="submit" class="icon-button send" aria-label="Send message">'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>Alt</kbd> <kbd>Space</kbd> to activate</small></div></aside>';
 }
 
+function liveConversation() {
+  const messages = state.conversations[state.mode] || [];
+  const history = messages.map(([question, answer]) =>
+    '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div></article>').join('');
+  const thumbnail = live.preview ? '<img class="thumb" src="'+live.preview+'" alt="Shared window preview">' : '<span class="thumb">'+svg('monitor')+'</span>';
+  return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
+    '<div class="context">'+thumbnail+'<div><strong>'+(live.sharing?'Window sharing is on':'Screen context is off')+'</strong><small>'+(live.sharing?'A single frame is sent with each question':'Share only the window you want Parallax to see')+'</small></div></div>'+
+    '<div class="messages" aria-live="polite">'+(history || '<p class="empty-conversation">Ask a question about your game, code, or a shared window.</p>')+'</div>'+
+    '<div class="compose"><div class="voice-actions"><button class="outline" data-action="call" aria-pressed="'+live.calling+'">'+(live.calling?'End call':'Start call')+'</button><button class="outline" data-action="wake" aria-pressed="'+live.wake+'">'+(live.wake?'Turn off wake word':'Enable “Hey Parallax”')+'</button></div>'+
+    (live.notice?'<p class="live-notice" role="status">'+escapeHtml(live.notice)+'</p>':'')+
+    '<form class="composer"><input aria-label="Message Parallax" name="prompt" maxlength="4000" placeholder="Ask Parallax…" autocomplete="off"><button type="submit" class="icon-button send" aria-label="Send message" '+(live.phase && live.phase!=='Wake word on'?'disabled':'')+'>'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>F9</kbd> hold to talk <button type="button" class="text-button" data-action="install-speech">Enable local speech</button></small></div></aside>';
+}
+
 function workspace() {
   const mode=modes[state.mode];
-  return '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Simulated workspace"><div class="frame-bar"><div class="session-name">'+svg(mode.symbol)+'<div><h1>'+mode.app+'</h1><small>'+mode.detail+'</small></div></div><button class="outline" data-action="demo-coach" aria-pressed="'+state.coach+'">Preview coaching</button></div>'+
-    '<div class="scene '+state.mode.toLowerCase()+'">'+scene(mode)+guide(mode)+coaching(mode)+toolbar()+'</div>'+
-    '<section class="observation">'+svg('activity')+'<p><strong>Last observation</strong> '+mode.observation+'</p><button class="text-button" data-action="review">Review '+svg('chevron-right')+'</button></section></section>'+
+  const active = live.info.online;
+  const heading = active && live.sharing ? 'Shared window' : mode.app;
+  const subtitle = active ? live.sharing ? 'Latest captured frame' : 'Sample workspace · screen sharing off' : mode.detail;
+  const coachingButton = active ? '<button class="outline" data-action="share">'+(live.sharing?'Stop sharing':'Share window')+'</button>' : '<button class="outline" data-action="demo-coach" aria-pressed="'+state.coach+'">Preview coaching</button>';
+  const observation = active ? '' : '<section class="observation">'+svg('activity')+'<p><strong>Last observation</strong> '+mode.observation+'</p><button class="text-button" data-action="review">Review '+svg('chevron-right')+'</button></section>';
+  return '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Workspace"><div class="frame-bar"><div class="session-name">'+svg(mode.symbol)+'<div><h1>'+heading+'</h1><small>'+subtitle+'</small></div></div>'+coachingButton+'</div>'+
+    '<div class="scene '+state.mode.toLowerCase()+'">'+(live.preview?'<img class="shared-frame" src="'+live.preview+'" alt="Latest shared frame">':scene(mode))+(active?'':guide(mode)+coaching(mode))+toolbar()+'</div>'+
+    observation+'</section>'+
     (state.expanded?conversation(mode):'')+'</div>';
 }
 
@@ -192,6 +215,9 @@ function render() {
   if (focusSelector) main.querySelector(focusSelector)?.focus({preventScroll:true});
   const messages=main.querySelector('.messages');
   if (messages) messages.scrollTop=messages.scrollHeight;
+  document.querySelector('#connection').textContent = live.info.online
+    ? live.info.configured ? live.info.deployment+' · '+(live.phase || 'Live assistant') : 'Azure setup required'
+    : 'Simulation';
 }
 
 function stopVoice() {
@@ -252,6 +278,7 @@ document.addEventListener('click',event=>{
   const {page,mode,action,pref}=button.dataset;
   if (button.id==='reset') {
     stopVoice();
+    live.stop({screen:true});
     state=fresh();
   }
   if (page) {
@@ -270,6 +297,11 @@ document.addEventListener('click',event=>{
   }
   const example=modes[state.mode];
   switch (action) {
+    case 'hold': return;
+    case 'call': void live.toggleCall(); return;
+    case 'wake': void live.toggleWake(); return;
+    case 'share': void live.toggleScreen(); return;
+    case 'install-speech': void live.installSpeech(); return;
     case 'voice': activate(); return;
     case 'awareness': state.aware=!state.aware; break;
     case 'pointer': state.pointer=!state.pointer; break;
@@ -304,6 +336,13 @@ main.addEventListener('submit',event=>{
   const input=event.target.elements.prompt;
   const question=input.value.trim();
   if (!question) return;
+  if (live.info.online) {
+    if (live.phase && live.phase!=='Wake word on') return;
+    input.value='';
+    void live.ask(question);
+    main.querySelector('input[name=prompt]')?.focus();
+    return;
+  }
   const example=modes[state.mode];
   const answer=/walkthrough|guide|search/i.test(question)
     ? 'Sample search · '+example.guide+'\n'+example.walkthrough
@@ -315,9 +354,28 @@ main.addEventListener('submit',event=>{
 });
 
 document.addEventListener('keydown',event=>{
+  if (event.code==='F9' && live.info.online) {
+    event.preventDefault();
+    if (!event.repeat) void live.holdStart();
+    return;
+  }
   if (event.altKey && event.code==='Space') {
+    if (live.info.online) return;
     event.preventDefault();
     if (!event.repeat) activate();
   }
 });
+document.addEventListener('keyup',event=>{
+  if (event.code==='F9' && live.info.online) live.holdEnd();
+});
+document.addEventListener('pointerdown',event=>{
+  if (event.button===0 && event.target.closest('[data-action="hold"]')) {
+    event.preventDefault();
+    void live.holdStart();
+  }
+});
+window.addEventListener('pointerup',()=>live.holdEnd());
+window.addEventListener('pointercancel',()=>live.holdEnd());
+window.addEventListener('blur',()=>live.holdEnd());
 render();
+void live.initialize();
