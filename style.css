@@ -26,8 +26,7 @@ strong, h1, h2 { font-weight: 600; }
 .top { grid-column: 1/-1; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; background: var(--glass); border-bottom: 1px solid var(--line); backdrop-filter: blur(18px) saturate(115%); }
 .brand, .top-right, .inline { display: flex; align-items: center; gap: 9px; }
 .brand { font-weight: 650; font-size: 15px; }
-.brandmark { color: var(--text); }
-.brandmark svg { width: 19px; height: 19px; }
+.brandmark { display: block; object-fit: contain; }
 .top-right { gap: 13px; }
 .connection { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 .connection::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #8a93a3; }
@@ -187,7 +186,7 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
 .welcome-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; padding: 27px; }
 .welcome-copy { display: flex; min-width: 0; flex-direction: column; min-height: 294px; padding: 4px 0 2px 3px; }
 .welcome-brand { display: flex; align-items: center; gap: 9px; margin-bottom: 29px; font-weight: 650; }
-.welcome-brand svg { width: 19px; height: 19px; }
+.welcome-brand img { display: block; object-fit: contain; }
 #welcome-title { font-size: clamp(25px, 3.2vw, 36px); line-height: 1.08; letter-spacing: -.035em; margin-bottom: 13px; }
 #welcome-description { max-width: 33ch; color: #c8cfdd; font-size: 14px; }
 .welcome-note { max-width: 35ch; color: var(--muted); margin-top: 12px; font-size: 12px; }

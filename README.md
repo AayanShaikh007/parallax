@@ -1,39 +1,76 @@
-# Parallax
+<p align="center">
+  <img src="docs/images/parallax-logo.png" width="120" alt="Parallax mark with two offset viewfinders">
+</p>
 
-Parallax is a Windows visual copilot for games, coding, and general desktop assistance. The live build uses a local Node.js server, Azure OpenAI for answers, and an Edge app window.
+<h1 align="center">Parallax</h1>
 
-## Start the app
+<p align="center"><strong>A visual copilot for the window you’re working in.</strong></p>
 
-Use Node.js 22 or newer. Double-click **Launch.cmd** from File Explorer and leave its terminal open. If Edge does not appear, open **http://127.0.0.1:4178** in Edge or Chrome. Run **node server.mjs** from this folder if you prefer to launch the browser yourself.
+<p align="center">
+  Ask about a game, an editor, or a Windows app using text, push-to-talk, a wake word, or a voice call.
+</p>
 
-Configure these environment variables before opening the launcher:
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#interface">Interface</a> ·
+  <a href="#configuration">Configuration</a> ·
+  <a href="#verification">Verification</a>
+</p>
+
+## Interface
+
+![Parallax workspace preview with a flight-practice view, floating companion, and contextual conversation](docs/images/workspace-preview.jpg)
+
+**Workspace.** Review a selected window and ask questions beside it. The floating companion provides voice and screen controls.
+
+<details>
+<summary>First-run tour preview</summary>
+
+![Parallax’s first-run tour preview with the welcome panel and the companion in standby](docs/images/onboarding-preview.jpg)
+
+The three-step tour introduces chat, window sharing, and voice. Reopen it with the **?** button in the title bar.
+
+</details>
+
+The images are UI previews reconstructed from the current layout and sample flight artwork. The example coaching exchange is simulated.
+
+## Quick start
+
+1. Install **Node.js 22 or newer** and clone this repository.
+2. Double-click **Launch.cmd** in File Explorer and leave its terminal open. If the app window doesn’t appear, open [localhost](http://127.0.0.1:4178) in Edge or Chrome. You can also start the server yourself with `node server.mjs`.
+3. Set up the Foundry variables below, restart the launcher, and select **Settings → Test connection**. The check sends a short text prompt.
+4. Type a question. Select **Share window** when you want the next question to include screen context.
+
+Open **index.html** directly for the offline simulation. It includes the sample sessions, visual guidance, and scripted coaching.
+
+## Voice controls
+
+| Mode | How to use it |
+| --- | --- |
+| **Push to talk** | Hold the mic button or **F9** while Parallax is focused. Release it to ask one question. |
+| **Wake word** | Enable **“Hey Parallax”** and say the phrase. Parallax handles one question and returns to standby. |
+| **Call mode** | Select **Start call** for hands-free conversation. Parallax listens again after it finishes speaking. |
+
+**Settings → Check support** checks for on-device English recognition. Wake-word mode uses local recognition. Push-to-talk and call mode can use local speech or a configured Azure transcription deployment. Replies use an installed local English voice.
+
+When you share a window, Parallax sends one JPEG for each submitted question. **Stop activity** ends voice or cancels the active request. **Stop sharing** releases the selected window.
+
+## Configuration
+
+Set these environment variables before launching the app.
 
 | Variable | Value |
 | --- | --- |
-| AZURE_OPENAI_ENDPOINT | Azure OpenAI endpoint from the Foundry project's home page |
-| AZURE_OPENAI_DEPLOYMENT | Model deployment name, such as gpt-4o |
-| AZURE_OPENAI_API_KEY | Existing resource key |
-| AZURE_OPENAI_AD_TOKEN | Optional Microsoft Entra access token alternative to the key |
-| AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT | Optional Azure transcription deployment name, such as a deployment of gpt-4o-mini-transcribe |
+| `AZURE_OPENAI_ENDPOINT` | Azure OpenAI endpoint from your Foundry project |
+| `AZURE_OPENAI_DEPLOYMENT` | Chat and vision deployment name, such as `gpt-4o` |
+| `AZURE_OPENAI_API_KEY` | Existing Azure resource key |
+| `AZURE_OPENAI_AD_TOKEN` | Optional Microsoft Entra token in place of a key |
+| `AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT` | Optional transcription deployment, such as a deployment of `gpt-4o-mini-transcribe` |
 
-The key and token are read by the local server. Keep them out of the URL, browser UI, and Git. Stop and restart the server after changing configuration.
+The local Node server holds the credentials and makes the Foundry requests. Keep secrets out of the browser, URLs, and Git.
 
-## Try the live workflow
+## Verification
 
-The first launch opens a three-step tour. Skip it or finish it to enter the workspace. Use the question-mark button in the title bar to reopen it later.
+Run `node --test` from this folder for offline regression tests. They use mocked Foundry replies and require no credentials.
 
-Start in **Settings** and click **Test connection** to send a short text-only prompt to Foundry. **Check support** reports whether on-device English recognition is available without starting the microphone. The title bar shows **Stop activity** and **Stop sharing** whenever those controls apply, including while Settings or History is open.
-
-1. Type a question and send it. Check for a real answer in the conversation pane.
-2. Choose **Share window** and select a game or editor. Ask a question about that screen. The browser keeps the selected window shared locally until you stop sharing. Parallax sends the latest JPEG only when you submit a question.
-3. Choose **Enable local speech** if your browser supports on-device English recognition. Hold the purple mic or **F9** while the app is focused to talk.
-4. Choose **Enable “Hey Parallax”** to listen locally for the phrase. Say the phrase followed by a question, or pause and ask when the state changes to Listening.
-5. Choose **Start call** for hands-free turns and **End call** to stop. Parallax uses an installed local English voice to read replies. Call mode waits for the current reply to finish before listening again.
-
-Wake-word detection uses on-device browser recognition and requires browser support plus the English language pack. Push-to-talk and call mode can also use a configured Azure transcription deployment. In that mode, only completed speech turns are sent to Azure. The standard GPT-4o chat deployment serves text and image questions and is configured separately from transcription.
-
-The overlay and keyboard shortcut operate in the app window. Global shortcuts, always-on-top game overlays, live walkthrough search, and proactive coaching remain prototype features. Open **index.html** directly for the original offline simulation with mock coaching and visual guidance.
-
-## Offline checks
-
-Run `node --test` from this folder to verify the local request handler using mocked Foundry responses. These tests use no credentials or network access.
+A live Windows smoke test is pending. The keyboard shortcut and overlay currently operate inside Parallax’s window. Global shortcuts, an always-on-top game overlay, live walkthrough search, and proactive coaching are prototype features.
