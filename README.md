@@ -20,6 +20,8 @@ The key and token are read by the local server. Keep them out of the URL, browse
 
 ## Try the live workflow
 
+The first launch opens a three-step tour. Skip it or finish it to enter the workspace. Use the question-mark button in the title bar to reopen it later.
+
 1. Type a question and send it. Check for a real answer in the conversation pane.
 2. Choose **Share window** and select a game or editor. Ask a question about that screen. The browser keeps the selected window shared locally until you stop sharing. Parallax sends the latest JPEG only when you submit a question.
 3. Choose **Enable local speech** if your browser supports on-device English recognition. Hold the purple mic or **F9** while the app is focused to talk.

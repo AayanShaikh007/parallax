@@ -1,4 +1,7 @@
 const icons = {
+  'help-circle':'<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2.5-3 4m.1 3h.01"/>',
+  'message-square':'<path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
+  'headphones':'<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 13h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zm18 0h-3a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2z"/>',
   aperture:'<circle cx="12" cy="12" r="10"/><path d="m14 3-5 9m12-4H11m9 10-5-9M10 21l5-9M3 16h10M4 6l5 9"/>',
   'layout-grid':'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   history:'<path d="M3 12a9 9 0 1 1 2 6m-2-6V5m0 7h7m2-5v5l3 2"/>',
@@ -215,8 +218,10 @@ function render() {
   if (focusSelector) main.querySelector(focusSelector)?.focus({preventScroll:true});
   const messages=main.querySelector('.messages');
   if (messages) messages.scrollTop=messages.scrollHeight;
-  document.querySelector('#connection').textContent = live.info.online
-    ? live.info.configured ? live.info.deployment+' · '+(live.phase || 'Live assistant') : 'Azure setup required'
+  const connection = document.querySelector('#connection');
+  connection.dataset.state = live.info.online ? (live.info.configured ? 'ready' : 'setup') : 'preview';
+  connection.textContent = live.info.online
+    ? live.info.configured ? (live.phase || 'Live')+' · '+live.info.deployment : 'Azure setup required'
     : 'Simulation';
 }
 
@@ -354,6 +359,7 @@ main.addEventListener('submit',event=>{
 });
 
 document.addEventListener('keydown',event=>{
+  if (document.querySelector('#welcome').open) return;
   if (event.code==='F9' && live.info.online) {
     event.preventDefault();
     if (!event.repeat) void live.holdStart();
