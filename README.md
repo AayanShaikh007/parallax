@@ -66,11 +66,14 @@ Set these environment variables before launching the app.
 | `AZURE_OPENAI_API_KEY` | Existing Azure resource key |
 | `AZURE_OPENAI_AD_TOKEN` | Optional Microsoft Entra token in place of a key |
 | `AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT` | Optional transcription deployment, such as a deployment of `gpt-4o-mini-transcribe` |
+| `BRAVE_SEARCH_API_KEY` | Optional Brave Search key for web research |
 
 The local Node server holds the credentials and makes the Foundry requests. Keep secrets out of the browser, URLs, and Git.
+
+In Gaming mode, choose **Hint**, **Next step**, or **Full solution** before asking. With a Brave Search key configured, turn on **Web research** to see numbered links alongside the answer. Brave receives only your question text. The Azure reply can use the returned search snippets and the frame you chose to share. Research starts off in every new session.
 
 ## Verification
 
 Run `node --test` from this folder for offline regression tests. They use mocked Foundry replies and require no credentials.
 
-A live Windows smoke test is pending. The keyboard shortcut and overlay currently operate inside Parallax’s window. Global shortcuts, an always-on-top game overlay, live walkthrough search, and proactive coaching are prototype features.
+A live Windows smoke test is pending. The keyboard shortcut and overlay currently operate inside Parallax’s window. Global shortcuts, an always-on-top game overlay, and proactive coaching are prototype features.

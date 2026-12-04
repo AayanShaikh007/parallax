@@ -116,7 +116,7 @@ function header(title, description) {
 
 function toolbar() {
   const wave = [8,13,19,11,17,9,13].map((height,i) => '<i style="--height:'+height+'px;--delay:-'+(i*95)+'ms"></i>').join('');
-  if (live.info.online) return '<div class="overlay'+(state.prefs['Overlay appearance']==='Solid'?' solid':'')+'"><div class="status" aria-live="polite"><span class="wave '+(!live.phase || live.phase==='Wake word on'?'idle':'')+'" aria-hidden="true">'+wave+'</span>'+(live.phase || 'Standby')+'</div><span class="divider"></span>'+
+  if (live.info.online) return '<div class="overlay'+(state.prefs['Overlay appearance']==='Solid'?' solid':'')+(live.micActive?' is-listening':'')+'"><div class="status" aria-live="polite"><span class="wave '+(live.micActive?'':'idle')+'" aria-hidden="true">'+wave+'</span>'+(live.phase || 'Standby')+'</div><span class="divider"></span>'+
     control('mic','hold','Hold to talk (F9)',undefined,'mic')+
     control('scan','share',live.sharing?'Stop sharing':'Share a window or display',live.sharing)+
     control('panel-right','expand',state.expanded?'Collapse conversation':'Expand conversation',state.expanded)+'</div>';
@@ -158,15 +158,35 @@ function conversation(mode) {
 
 function liveConversation() {
   const messages = state.conversations[state.mode] || [];
-  const history = messages.map(([question, answer]) =>
-    '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div></article>').join('');
+  const history = messages.map(([question, answer, sources]) =>
+    '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+researchLinks(sources)+'</div></article>').join('');
   const thumbnail = live.preview ? '<img class="thumb" src="'+live.preview+'" alt="Shared window preview">' : '<span class="thumb">'+svg('monitor')+'</span>';
   return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
     '<div class="context">'+thumbnail+'<div><strong>'+(live.sharing?'Window sharing is on':'Screen context is off')+'</strong><small>'+(live.sharing?'A single frame is sent with each question':'Share only the window you want Parallax to see')+'</small></div></div>'+
     '<div class="messages" aria-live="polite">'+(history || '<p class="empty-conversation">Ask a question about your game, code, or a shared window.</p>')+'</div>'+
-    '<div class="compose"><div class="voice-actions"><button class="outline" data-action="call" aria-pressed="'+live.calling+'">'+(live.calling?'End call':'Start call')+'</button><button class="outline" data-action="wake" aria-pressed="'+live.wake+'">'+(live.wake?'Turn off wake word':'Enable “Hey Parallax”')+'</button></div>'+
+    '<div class="compose"><div class="voice-actions"><button class="outline" data-action="call" aria-pressed="'+live.calling+'">'+(live.calling?'End call':'Start call')+'</button><button class="outline" data-action="wake" aria-pressed="'+live.wake+'">'+(live.wake?'Turn off wake word':'Enable “Hey Parallax”')+'</button></div>'+researchControls()+
     (live.notice?'<p class="live-notice" role="status">'+escapeHtml(live.notice)+'</p>':'')+
-    '<form class="composer"><input aria-label="Message Parallax" name="prompt" maxlength="4000" placeholder="Ask Parallax…" autocomplete="off"><button type="submit" class="icon-button send" aria-label="Send message" '+(live.phase && live.phase!=='Wake word on'?'disabled':'')+'>'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>F9</kbd> hold to talk <button type="button" class="text-button" data-action="install-speech">Enable local speech</button></small></div></aside>';
+    '<form class="composer"><input aria-label="Message Parallax" name="prompt" maxlength="4000" placeholder="Ask Parallax…" autocomplete="off"><button type="submit" class="icon-button send" aria-label="Send message" '+(live.phase && live.phase!=='Listening for wake word'?'disabled':'')+'>'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>F9</kbd> hold to talk <button type="button" class="text-button" data-action="install-speech" '+(live.installingSpeech?'disabled':'')+'>'+(live.installingSpeech?'Setting up speech…':'Enable local speech')+'</button></small></div></aside>';
+}
+
+function researchLinks(sources) {
+  if (!Array.isArray(sources) || !sources.length) return '';
+  const links = sources.map((source, i) => {
+    if (!source || typeof source.url !== 'string') return '';
+    const url = URL.parse(source.url);
+    if (!url || !['http:', 'https:'].includes(url.protocol) || url.username || url.password) return '';
+    return '<li><a href="'+escapeHtml(url.href)+'" target="_blank" rel="noopener noreferrer">['+(i+1)+'] '+escapeHtml(source.title || url.hostname)+'</a></li>';
+  }).join('');
+  return links ? '<div class="research-links"><small>Web sources</small><ul>'+links+'</ul></div>' : '';
+}
+
+function researchControls() {
+  const level = state.prefs['Spoiler level'] || 'hint';
+  const options = [['hint','Hint'],['next','Next step'],['full','Full solution']];
+  const spoilers = state.mode === 'Gaming' ? '<label>Spoiler level <select data-pref="Spoiler level">'+
+    options.map(([value,label])=>'<option value="'+value+'" '+(level===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>' : '';
+  const research = live.info.research ? '<label>Web research <select data-pref="Web research" title="When on, Brave receives your question text."><option value="off">Off</option><option value="on" '+(state.prefs['Web research']==='on'?'selected':'')+'>On</option></select></label>' : '';
+  return spoilers || research ? '<div class="research-controls">'+spoilers+research+'</div>' : '';
 }
 
 function workspace() {
@@ -199,7 +219,8 @@ function liveSettingsPage() {
   return header('Settings','Check what this installation can use before starting a session.')+
     '<div class="preset-list"><h2>Foundry</h2><div class="row"><div><strong>'+escapeHtml(info.deployment)+'</strong><small>Send a short test prompt to Azure. Screen and mic data stay out of the check.</small></div><button class="outline" data-action="check-azure" '+(!info.configured || diagnostics.checking?'disabled':'')+'>Test connection</button></div>'+
     '<div class="diagnostic-result" role="status">'+(setup || escapeHtml(diagnostics.azure))+'</div>'+
-    '<h2>Voice</h2><div class="row"><div><strong>On-device speech</strong><small>Required for “Hey Parallax.” Check whether this browser has English recognition installed.</small></div><div class="diagnostic-actions"><button class="outline" data-action="check-speech">Check support</button><button class="outline" data-action="install-speech">Set up speech</button></div></div>'+
+    '<h2>Web research</h2><div class="row"><div><strong>'+(info.research?'Brave Search configured':'Brave Search setup required')+'</strong><small>'+(info.research?'When enabled, Brave receives the question text. Azure receives the search snippets and any shared frame.':'Set BRAVE_SEARCH_API_KEY and restart Parallax to use web research.')+'</small></div></div>'+
+    '<h2>Voice</h2><div class="row"><div><strong>On-device speech</strong><small>Required for “Hey Parallax.” Check whether this browser has English recognition installed.</small></div><div class="diagnostic-actions"><button class="outline" data-action="check-speech">Check support</button><button class="outline" data-action="install-speech" '+(live.installingSpeech?'disabled':'')+'>'+(live.installingSpeech?'Setting up speech…':'Enable local speech')+'</button></div></div>'+
     '<div class="diagnostic-result" role="status">'+escapeHtml(live.notice || diagnostics.speech || (info.transcription?'Azure transcription is configured for push-to-talk and calls.':'Push-to-talk and calls also use local speech on this installation.'))+'</div>'+
     '<h2>Screen sharing</h2><div class="row"><div><strong>'+(live.sharing?'Sharing is on':'Sharing is off')+'</strong><small>Manage sharing from the workspace. Parallax sends one frame per question while sharing is on.</small></div>'+(live.sharing?'<button class="outline" data-action="share">Stop sharing</button>':'')+'</div></div>';
 }
@@ -239,9 +260,9 @@ function render() {
   const messages=main.querySelector('.messages');
   if (messages) messages.scrollTop=messages.scrollHeight;
   const connection = document.querySelector('#connection');
-  connection.dataset.state = live.info.online ? (live.info.configured ? 'ready' : 'setup') : 'preview';
+  connection.dataset.state = live.micActive ? 'listening' : live.info.online ? (live.info.configured ? 'ready' : 'setup') : 'preview';
   connection.textContent = live.info.online
-    ? live.info.configured ? (live.phase || 'Live')+' · '+live.info.deployment : 'Azure setup required'
+    ? live.info.configured ? (live.micActive ? 'Mic on · ' : '')+(live.phase || 'Live')+' · '+live.info.deployment : 'Azure setup required'
     : 'Simulation';
   document.querySelector('#stop-activity').hidden = !(live.calling || live.wake || live.phase);
   document.querySelector('#stop-sharing').hidden = !live.sharing;
@@ -367,7 +388,7 @@ main.addEventListener('submit',event=>{
   const question=input.value.trim();
   if (!question) return;
   if (live.info.online) {
-    if (live.phase && live.phase!=='Wake word on') return;
+    if (live.phase && live.phase!=='Listening for wake word') return;
     input.value='';
     void live.ask(question);
     main.querySelector('input[name=prompt]')?.focus();

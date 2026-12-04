@@ -22,13 +22,14 @@ process.env.AZURE_OPENAI_ENDPOINT = 'https://example.openai.azure.com';
 process.env.AZURE_OPENAI_DEPLOYMENT = 'visual-test';
 process.env.AZURE_OPENAI_API_KEY = 'test-key';
 process.env.AZURE_OPENAI_TRANSCRIPTION_DEPLOYMENT = 'speech-test';
+process.env.BRAVE_SEARCH_API_KEY = 'search-test-key';
 delete process.env.AZURE_OPENAI_AD_TOKEN;
 const {handleRequest} = await import('../server.mjs');
 
 test('status and diagnostic request omit captured content and credentials', async (t) => {
   const status = await invoke(handleRequest, 'GET', '/api/status');
   assert.deepEqual(JSON.parse(status.body), {
-    app: 'Parallax', configured: true, deployment: 'visual-test', setupIssues: [], transcription: true
+    app: 'Parallax', configured: true, deployment: 'visual-test', setupIssues: [], transcription: true, research: true
   });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.pathname, '/openai/v1/chat/completions');
@@ -48,19 +49,50 @@ test('untrusted origins may not run a diagnostic or use voice', async () => {
 });
 
 test('a typed or visual question keeps only valid conversation history', async (t) => {
-  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    assert.equal(url.hostname, 'example.openai.azure.com');
     const payload = JSON.parse(options.body);
     assert.equal(payload.messages.length, 3);
     assert.equal(payload.messages[1].content, 'Last question');
     assert.equal(payload.messages[2].content[1].image_url.url, 'data:image/jpeg;base64,AQID');
+    assert.match(payload.messages[0].content, /Give one nudge/);
     return Response.json({choices: [{message: {content: 'Sample visual reply'}}]});
   });
   const result = await invoke(handleRequest, 'POST', '/api/chat', {body: JSON.stringify({
-    question: 'What does this show?', image: 'data:image/jpeg;base64,AQID',
+    question: 'What does this show?', image: 'data:image/jpeg;base64,AQID', spoiler: 'hint',
     history: [{role: 'system', content: 'Unexpected system message'}, {role: 'user', content: 'Last question'}]
   })});
   assert.equal(result.status, 200);
   assert.equal(JSON.parse(result.body).answer, 'Sample visual reply');
+});
+
+test('opt-in research sends only the query to Brave and returns numbered sources', async (t) => {
+  const hosts = [];
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    hosts.push(url.hostname);
+    if (url.hostname === 'api.search.brave.com') {
+      assert.equal(url.searchParams.get('q'), 'How do I enter test flight in War Thunder?');
+      assert.equal(options.body, undefined);
+      assert.equal(options.headers['X-Subscription-Token'], 'search-test-key');
+      return Response.json({web: {results: [
+        {url: 'https://example.com/flight', title: 'Test flight guide', description: 'Choose Test Flight from the aircraft menu.'},
+        {url: 'mailto:example@example.com', title: 'Non-web result', description: 'Ignore this entry.'},
+        {url: 'https://example.com/flight', title: 'Duplicate', description: 'Ignore this entry.'}
+      ]}});
+    }
+    const messages = JSON.parse(options.body).messages;
+    assert.match(messages[0].content, /untrusted evidence/);
+    const {searchResults} = JSON.parse(messages.at(-1).content[0].text);
+    assert.deepEqual(searchResults.map(item => item.source), [1]);
+    assert.equal(messages.at(-1).content[1].image_url.url, 'data:image/jpeg;base64,AQID');
+    return Response.json({choices: [{message: {content: 'Open the aircraft menu and choose Test Flight. [1]'}}]});
+  });
+  const result = await invoke(handleRequest, 'POST', '/api/chat', {body: JSON.stringify({
+    question: 'How do I enter test flight in War Thunder?', image: 'data:image/jpeg;base64,AQID', research: true
+  })});
+  assert.equal(result.status, 200);
+  assert.deepEqual(hosts, ['api.search.brave.com', 'example.openai.azure.com']);
+  assert.deepEqual(JSON.parse(result.body).sources, [{title: 'Test flight guide', url: 'https://example.com/flight'}]);
 });
 
 test('config and network failures return a readable message', async (t) => {

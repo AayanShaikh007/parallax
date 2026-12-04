@@ -1,12 +1,43 @@
 const live = (() => {
   const permissionOptions = {langs: ['en-US'], processLocally: true};
-  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const info = {online: false, configured: false, deployment: '', transcription: false, setupIssues: []};
+  const Recognition = [window.SpeechRecognition, window.webkitSpeechRecognition].find(api =>
+    api?.available && 'processLocally' in api.prototype);
+  const info = {online: false, configured: false, deployment: '', transcription: false, research: false, setupIssues: []};
   const diagnostics = {azure: 'Ready to test', speech: '', checking: false};
   let sharing, video, preview = '', request, mic, recognizer, listening;
   let wake = false, calling = false, pressed = false, phase = '';
   let generation = 0;
   let notice = '';
+  let feedbackAudio;
+  let installingSpeech = false;
+  let micActive = false;
+
+  function unlockFeedback() {
+    try {
+      if (!window.AudioContext) return;
+      feedbackAudio ??= new window.AudioContext();
+      void feedbackAudio.resume().catch(() => {});
+    } catch {}
+  }
+
+  function listeningChime() {
+    if (feedbackAudio?.state !== 'running') return;
+    try {
+      const now = feedbackAudio.currentTime;
+      const tone = feedbackAudio.createOscillator();
+      const volume = feedbackAudio.createGain();
+      tone.type = 'sine';
+      tone.frequency.setValueAtTime(600, now);
+      tone.frequency.setValueAtTime(810, now + .055);
+      volume.gain.setValueAtTime(.001, now);
+      volume.gain.exponentialRampToValueAtTime(.045, now + .014);
+      volume.gain.exponentialRampToValueAtTime(.001, now + .14);
+      tone.connect(volume).connect(feedbackAudio.destination);
+      tone.start(now);
+      tone.stop(now + .15);
+      tone.onended = () => { tone.disconnect(); volume.disconnect(); };
+    } catch {}
+  }
 
   const running = id => id === generation;
   const cancelled = () => new DOMException('Cancelled', 'AbortError');
@@ -160,10 +191,12 @@ const live = (() => {
       const history = (state.conversations[targetMode] || []).flatMap(([user, assistant]) => [
         {role: 'user', content: user}, {role: 'assistant', content: assistant}
       ]).slice(-8);
-      update('Thinking');
-      const result = await post('/api/chat', JSON.stringify({question, image: sharing ? preview : '', history}), 'application/json', signal);
+      const research = info.research && state.prefs['Web research'] === 'on';
+      const spoiler = targetMode === 'Gaming' ? state.prefs['Spoiler level'] || 'hint' : undefined;
+      update(research ? 'Researching' : 'Thinking');
+      const result = await post('/api/chat', JSON.stringify({question, image: sharing ? preview : '', history, research, spoiler}), 'application/json', signal);
       if (!running(id) || signal.aborted) return false;
-      (state.conversations[targetMode] ??= []).push([question, result.answer]);
+      (state.conversations[targetMode] ??= []).push([question, result.answer, result.sources]);
       state.expanded = true;
       update(spoken ? 'Speaking' : '');
       if (spoken) await speak(result.answer, signal);
@@ -178,18 +211,25 @@ const live = (() => {
   }
 
   async function prepareLocal(install) {
-    if (!Recognition || !('processLocally' in Recognition.prototype) || !Recognition.available) {
-      throw new Error('On-device speech recognition is unavailable in this browser. Try a browser with local speech support.');
+    if (!Recognition) {
+      throw new Error('This browser doesn’t support on-device speech. Open http://127.0.0.1:4178 in Google Chrome and choose Enable local speech.');
     }
     const availability = await Recognition.available(permissionOptions);
     if (availability === 'available') return;
-    if (!install || availability === 'unavailable' || !Recognition.install ||
-        !await Recognition.install(permissionOptions)) {
-      throw new Error('Set up the English on-device speech pack with Enable local speech.');
+    if (availability === 'unavailable' || !Recognition.install) {
+      throw new Error('This browser can’t install English on-device speech. Try Google Chrome at http://127.0.0.1:4178.');
+    }
+    if (!install) {
+      throw new Error(availability === 'downloading'
+        ? 'The English speech pack is downloading. Wait for setup to finish, then try voice again.'
+        : 'English speech isn’t installed yet. Select Enable local speech below, then try voice again.');
+    }
+    if (!await Recognition.install(permissionOptions)) {
+      throw new Error('The English speech download failed. Check your internet connection or try Google Chrome, then select Enable local speech again.');
     }
   }
 
-  function localListen({keyword = false, hold = false} = {}) {
+  function localListen(id, {keyword = false, hold = false, cue = true} = {}) {
     return new Promise((resolve, reject) => {
       const engine = new Recognition();
       recognizer = engine;
@@ -202,12 +242,27 @@ const live = (() => {
       const timeout = setTimeout(() => engine.stop(), keyword ? 60000 : 20000);
       const finish = () => {
         clearTimeout(timeout);
-        if (recognizer === engine) recognizer = undefined;
+        if (recognizer === engine) {
+          recognizer = undefined;
+          micActive = false;
+          if (running(id)) render();
+        }
         if (failure) reject(failure);
         else resolve(result.trim());
       };
       engine.onstart = () => {
-        if (hold && !pressed) engine.stop();
+        if (!running(id) || (hold && !pressed)) engine.abort();
+      };
+      engine.onaudiostart = () => {
+        if (!running(id) || (hold && !pressed)) return;
+        micActive = true;
+        update(keyword ? 'Listening for wake word' : 'Listening');
+        if (cue) listeningChime();
+      };
+      engine.onaudioend = () => {
+        if (!running(id) || recognizer !== engine) return;
+        micActive = false;
+        render();
       };
       engine.onresult = event => {
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -225,7 +280,12 @@ const live = (() => {
       };
       engine.onerror = event => {
         if (!['aborted', 'no-speech'].includes(event.error)) {
-          failure = new Error('Local speech recognition failed: ' + event.error + '.');
+          const messages = {
+            'not-allowed': 'Microphone access was blocked. Allow Microphone for this site in your browser, then try again.',
+            'audio-capture': 'No microphone was available. Check your Windows input device, then try again.',
+            'service-not-allowed': 'On-device speech couldn’t start. Select Enable local speech and retry, or open Parallax in Google Chrome.'
+          };
+          failure = new Error(messages[event.error] || 'Local speech recognition failed: ' + event.error + '.');
         }
       };
       engine.onend = finish;
@@ -253,6 +313,12 @@ const live = (() => {
       const chunks = [];
       const audio = await new Promise((resolve, reject) => {
         recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+        recorder.onstart = () => {
+          if (!running(id) || (hold && !pressed)) return;
+          micActive = true;
+          update('Listening');
+          listeningChime();
+        };
         recorder.onerror = () => reject(new Error('The microphone recording failed.'));
         recorder.onstop = () => resolve(new Blob(chunks, {type: recorder.mimeType}));
         release = () => { if (recorder.state === 'recording') recorder.stop(); };
@@ -276,7 +342,10 @@ const live = (() => {
           if (!detectedSpeech && performance.now() - lastSound > 8000) release();
         }, 75);
       });
+      stream.getTracks().forEach(track => track.stop());
+      if (mic === stream) mic = undefined;
       if (!running(id)) throw cancelled();
+      micActive = false;
       if (!audio.size || !detectedSpeech) return '';
       const current = {controller: new AbortController()};
       request = current;
@@ -291,7 +360,10 @@ const live = (() => {
       clearInterval(interval);
       clearTimeout(timeout);
       if (listening === release) listening = undefined;
-      if (mic === stream) mic = undefined;
+      if (mic === stream) {
+        mic = undefined;
+        if (running(id)) micActive = false;
+      }
       stream.getTracks().forEach(track => track.stop());
       audioContext?.close().catch(() => {});
     }
@@ -300,14 +372,15 @@ const live = (() => {
   async function voiceTurn(id, hold = false) {
     if (!info.transcription) await prepareLocal(false);
     if (!running(id) || (hold && !pressed)) return;
-    update('Listening');
-    const question = info.transcription ? await record(id, hold) : await localListen({hold});
+    update('Opening microphone');
+    const question = info.transcription ? await record(id, hold) : await localListen(id, {hold});
     if (!running(id) || !question) return;
     if (!await ask(question, true) && running(id)) throw new Error(notice || 'The voice request did not finish.');
   }
 
   function stop({screen = false, keepWake = false} = {}) {
     generation++;
+    micActive = false;
     pressed = calling = false;
     if (!keepWake) wake = false;
     request?.controller.abort();
@@ -323,9 +396,10 @@ const live = (() => {
   async function wakeLoop(id) {
     try {
       await prepareLocal(false);
+      let cue = true;
       while (running(id) && wake) {
-        update('Wake word on');
-        const heard = await localListen({keyword: true});
+        const heard = await localListen(id, {keyword: true, cue});
+        cue = false;
         if (!running(id) || !wake) return;
         if (heard.startsWith('wake:')) {
           const question = heard.slice(5);
@@ -345,6 +419,7 @@ const live = (() => {
   function toggleWake() {
     if (wake) { stop(); render(); return; }
     if (!info.configured) { update('', 'Connect Azure before enabling the wake word.'); return; }
+    unlockFeedback();
     stop();
     wake = true;
     update('Starting wake word');
@@ -360,6 +435,7 @@ const live = (() => {
       return;
     }
     if (!info.configured) { update('', 'Connect Azure before starting a call.'); return; }
+    unlockFeedback();
     stop({keepWake: true});
     calling = true;
     update('Starting call');
@@ -379,10 +455,12 @@ const live = (() => {
   }
 
   async function holdStart() {
-    if (pressed || (phase && phase !== 'Wake word on')) return;
+    if (pressed || (phase && phase !== 'Listening for wake word')) return;
     if (!info.configured) { update('', 'Connect Azure before recording a request.'); return; }
+    unlockFeedback();
     stop({keepWake: true});
     pressed = true;
+    update('Preparing microphone');
     const id = generation;
     try {
       await voiceTurn(id, true);
@@ -407,10 +485,19 @@ const live = (() => {
   }
 
   async function installSpeech() {
+    if (installingSpeech) return;
+    installingSpeech = true;
+    update(phase, 'Checking the English speech pack. If needed, the browser will download it now.');
     try {
       await prepareLocal(true);
-      update(phase, 'English on-device speech is ready.');
-    } catch (error) { update(phase, error.message); }
+      notice = 'English on-device speech is ready. Select Start call or Enable “Hey Parallax” to try it.';
+    } catch (error) {
+      notice = error.message;
+    } finally {
+      diagnostics.speech = notice;
+      installingSpeech = false;
+      update(phase, notice);
+    }
   }
 
   window.addEventListener('pagehide', () => stop({screen: true}));
@@ -418,6 +505,8 @@ const live = (() => {
     info, diagnostics, initialize, ask, toggleScreen, toggleWake, toggleCall, holdStart, holdEnd, stop, installSpeech, checkConnection, checkSpeech,
     get phase() { return phase; },
     get notice() { return notice; },
+    get installingSpeech() { return installingSpeech; },
+    get micActive() { return micActive; },
     get sharing() { return Boolean(sharing); },
     get preview() { return preview; },
     get calling() { return calling; },

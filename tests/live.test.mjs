@@ -6,10 +6,11 @@ import { createContext, runInContext } from 'node:vm';
 
 const code = await readFile(new URL('../live.js', import.meta.url), 'utf8');
 
-async function controller(reply) {
+async function controller(reply, availability = 'available') {
   const engines = [];
   class Recognition {
-    static async available() { return 'available'; }
+    static async available() { return availability; }
+    static async install() { availability = 'available'; return true; }
     start() { engines.push(this); }
     stop() { this.onend(); }
     abort() { this.onend(); }
@@ -27,7 +28,7 @@ async function controller(reply) {
       ? Response.json({configured: true, deployment: 'test', transcription: false})
       : reply(route, options)
   });
-  runInContext('const state = {mode:"Gaming", expanded:false, conversations:{}};', context);
+  runInContext('const state = {mode:"Gaming", expanded:false, conversations:{},prefs:{}};', context);
   runInContext(code, context);
   const run = expression => runInContext(expression, context);
   await run('live.initialize()');
@@ -60,4 +61,23 @@ test('stopping activity aborts a pending request and discards a late reply', asy
   assert.equal(await question, false);
   assert.equal(run('Object.keys(state.conversations).length'), 0);
   assert.equal(run('live.phase'), '');
+});
+
+test('a missing English pack shows setup guidance and can be installed', async () => {
+  const {engines, run} = await controller(() => assert.fail('No network request expected'), 'downloadable');
+  await run('live.toggleCall()');
+  assert.equal(run('live.calling'), false);
+  assert.match(run('live.notice'), /Enable local speech/);
+  assert.equal(engines.length, 0);
+  await run('live.installSpeech()');
+  assert.match(run('live.notice'), /speech is ready/);
+  const call = run('live.toggleCall()');
+  await nextTurn();
+  assert.equal(run('live.micActive'), false);
+  engines[0].onaudiostart();
+  assert.equal(run('live.micActive'), true);
+  assert.equal(run('live.phase'), 'Listening');
+  run('live.stop()');
+  await call;
+  assert.equal(run('live.micActive'), false);
 });

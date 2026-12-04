@@ -253,3 +253,15 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
   .session-stop { padding-inline: 5px; font-size: 11px; }
   .top:has(.session-stop:not([hidden])) .connection { display: none; }
 }
+.connection[data-state="listening"] { color: #bcf3d3; }
+.connection[data-state="listening"]::before { background: #79e9ac; box-shadow: 0 0 9px #79e9ac88; }
+.overlay.is-listening { border-color: #79e9ac9c; }
+.overlay.is-listening .status { color: #bcf3d3; }
+.overlay.is-listening .wave i { background: #79e9ac; }
+.research-controls { display: flex; flex-wrap: wrap; gap: 8px 13px; margin: 9px 0; }
+.research-controls label { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; }
+.research-controls select { border: 1px solid var(--line); border-radius: 4px; background: var(--rail); color: var(--text); padding: 3px 4px; }
+.research-links { margin-top: 10px; }
+.research-links ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.research-links li + li { margin-top: 4px; }
+.research-links a { color: var(--accent); overflow-wrap: anywhere; }
