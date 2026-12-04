@@ -75,25 +75,28 @@ main { min-width: 0; }
 .outline { padding: 5px 9px; border: 1px solid var(--line); border-radius: var(--control-radius); background: #ffffff08; white-space: nowrap; font-size: 12px; }
 .outline:hover, .outline[aria-pressed=true] { background: var(--raised); border-color: var(--glass-edge); }
 
-.scene {
-  position: relative;
-  flex: 1;
-  min-height: 370px;
-  margin-inline: 8px;
-  border: 1px solid var(--glass-edge);
-  border-radius: 13px;
-  overflow: hidden;
-  isolation: isolate;
-  background: #1d262e url('public/flight.jpg') center 52% / cover no-repeat;
+.frame { container-type: inline-size; }
+.session-layout { display: grid; grid-template-columns: minmax(242px, 1fr) minmax(0, 440px); align-items: start; gap: 12px; padding: 4px 14px 14px; }
+.session-controls, .preview-panel { min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #ffffff05; }
+.session-controls h2, .preview-panel h2 { margin-bottom: 10px; font-size: 13px; }
+.session-controls > small, .preview-panel > small { display: block; margin-top: 8px; }
+.session-controls .status { min-width: 0; }
+.session-controls .voice-actions { margin: 14px 0 6px; }
+.session-controls .speech-setup { padding: 3px 0; color: var(--accent); }
+.session-controls .live-notice { margin: 8px 0 0; }
+.session-controls .research-controls { margin-bottom: 0; }
+@container (max-width: 620px) {
+  .session-layout { grid-template-columns: minmax(0, 1fr); }
+  .preview-panel { width: min(100%, 440px); }
 }
-.scene.gaming::before { content: ""; position: absolute; inset: 68% 0 0; z-index: -1; background: linear-gradient(transparent, #10131a70); }
-.scene.coding, .scene.general { display: grid; place-items: start stretch; align-content: start; padding: 22px; background: #141518; }
-.hud { position: absolute; top: 12px; left: 12px; display: flex; gap: 12px; padding: 5px 9px; border: 1px solid #ffffff25; border-radius: 8px; color: #f3f4f7; background: #13171baf; backdrop-filter: blur(12px); font: 11px/1.4 Consolas, monospace; }
-.editor { padding: 12px 14px; border-left: 1px solid var(--line); color: #d9dbe4; font: 13px/1.9 Consolas, monospace; }
+.scene { position: relative; aspect-ratio: 16 / 9; border: 1px solid var(--glass-edge); border-radius: 13px; overflow: hidden; isolation: isolate; background: #151720; }
+.preview-empty { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.preview-empty svg { width: 22px; height: 22px; color: var(--accent); }
+.editor { position: absolute; inset: 0; overflow: auto; padding: 9px 11px; color: #d9dbe4; font: 11px/1.5 Consolas, monospace; }
 .editor pre { overflow: auto; margin: 9px 0; }
 .editor b { color: #c7b9e8; }
 
-.overlay { position: absolute; bottom: 21px; left: 50%; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 4px; padding: 6px; border: 1px solid #ffffff40; border-radius: 16px; background: #1c202bcc; backdrop-filter: blur(22px) saturate(145%); box-shadow: 0 10px 28px #0008, inset 0 1px #edf3ff20; white-space: nowrap; }
+.overlay { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; padding: 6px; border: 1px solid #ffffff40; border-radius: 16px; background: #1c202bcc; backdrop-filter: blur(22px) saturate(145%); box-shadow: 0 10px 28px #0008, inset 0 1px #edf3ff20; white-space: nowrap; }
 .overlay.solid { background: #1a1b22; backdrop-filter: none; }
 .status { display: flex; align-items: center; gap: 7px; min-width: 117px; padding: 0 5px; font-size: 12px; }
 .wave { display: flex; align-items: center; gap: 2px; height: 20px; }
@@ -118,7 +121,7 @@ main { min-width: 0; }
 .guide-tip button { width: 22px; height: 22px; }
 .guide-tip svg { width: 13px; height: 13px; }
 
-.coach { position: absolute; z-index: 3; left: 14px; bottom: 74px; display: grid; grid-template-columns: auto 1fr auto; gap: 9px; width: min(330px, calc(100% - 28px)); padding: 12px; background: #20212cdd; backdrop-filter: blur(18px); border: 1px solid #ffffff38; border-radius: 15px; box-shadow: 0 8px 22px #0007; }
+.coach { margin: 0 14px 10px; display: grid; grid-template-columns: auto 1fr auto; gap: 9px; width: min(330px, calc(100% - 28px)); padding: 12px; background: #20212cdd; backdrop-filter: blur(18px); border: 1px solid #ffffff38; border-radius: 15px; box-shadow: 0 8px 22px #0007; }
 .coach p { margin: 3px 0 5px; color: #c4c6cd; font-size: 12px; }
 .coach .text-button { padding: 0; }
 .coach .icon-button { width: 22px; height: 22px; }
@@ -132,9 +135,6 @@ main { min-width: 0; }
 
 .chat { min-height: 0; }
 .chat-head strong { font-size: 14px; letter-spacing: -.012em; }
-.context { display: flex; align-items: center; gap: 9px; margin-inline: 10px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 12px; background: #ffffff07; }
-.thumb { display: grid; place-items: center; flex: none; width: 50px; height: 31px; border: 1px solid var(--line); border-radius: 6px; object-fit: cover; background: var(--raised); color: var(--muted); }
-.context strong, .context small { display: block; font-size: 11px; }
 .messages { flex: 1; height: 0; min-height: 160px; overflow: auto; padding: 4px 14px; scrollbar-width: thin; }
 .exchange { display: grid; gap: 12px; padding: 14px 0; overflow-wrap: anywhere; }
 .exchange + .exchange { border-top: 1px solid var(--line); }
@@ -184,10 +184,9 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
   .sidebar-bottom { padding: 0; border-top: 0; }
   .workspace { min-height: 0; }
   .session-name > svg { display: none; }
-  .overlay { bottom: 14px; gap: 2px; padding: 4px; }
+  .overlay { gap: 2px; padding: 4px; }
   .overlay .status { min-width: auto; }
   .overlay .icon-button { width: 28px; }
-  .scene { min-height: 330px; }
   .observation { align-items: flex-start; }
   .observation strong { display: block; }
 }
@@ -197,7 +196,6 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
 .empty-conversation { padding: 14px 0; color: var(--muted); }
 .voice-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 8px; }
 .live-notice { margin-bottom: 8px; color: #f3ca91; font-size: 12px; }
-.chat-note .text-button { float: right; padding: 0; color: var(--muted); font-size: 11px; }
 .shared-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #111216; }
 .composer .send:disabled { opacity: .5; cursor: default; }
 /* The tour and companion share a translucent surface with a brighter top edge. */
@@ -231,7 +229,7 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
 .quiet-button:hover { background: #e4eaff14; color: var(--text); }
 .welcome-preview { min-width: 0; display: grid; place-items: center; min-height: 294px; padding: 17px; overflow: hidden; border: 1px solid var(--glass-edge); border-radius: 16px; background: #14151e9c; }
 .welcome-preview[data-step="0"] { padding: 0; }
-.tour-scene, .tour-window-image { background: #26353f url('public/flight.jpg') center / cover no-repeat; }
+.tour-scene, .tour-window-image { background: #171a25; }
 .tour-scene { display: grid; align-content: end; justify-items: end; gap: 11px; position: relative; isolation: isolate; width: 100%; height: 100%; padding: 13px; }
 .tour-scene::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(transparent 28%, #0d1421b5); }
 .tour-scene-label, .tour-message, .tour-companion, .tour-window-card, .tour-voice-list { border: 1px solid var(--glass-edge); background: #1b2333d4; backdrop-filter: blur(14px); box-shadow: inset 0 1px #f1f5ff13, 0 8px 20px #0a10204d; }
@@ -243,7 +241,7 @@ kbd { padding: 1px 3px; border: 1px solid var(--line); border-radius: 3px; font-
 .tour-mic { background: var(--accent); color: #201b2d; border-radius: 5px; padding: 4px; }
 .tour-window-card { width: min(260px, 100%); border-radius: 9px; overflow: hidden; }
 .tour-window-title, .tour-share-label { display: flex; align-items: center; gap: 7px; padding: 9px 10px; }
-.tour-window-image { height: 126px; border-block: 1px solid var(--line); }
+.tour-window-image { display: grid; place-items: center; color: var(--muted); height: 126px; border-block: 1px solid var(--line); }
 .tour-share-label { color: #c2cbdc; font-size: 11px; }
 .tour-share-label svg { color: #a5cdbb; }
 .tour-voice-list { display: grid; width: min(260px, 100%); padding: 2px 11px; border-radius: 9px; }

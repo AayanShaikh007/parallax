@@ -19,9 +19,9 @@
 
 ## Interface
 
-![Parallax workspace preview with a flight-practice view, floating companion, and contextual conversation](docs/images/workspace-preview.jpg)
+![Parallax session controls, a War Thunder flight preview, and two questions about the in-game interface](docs/images/workspace-preview.jpg)
 
-**Workspace.** Review a selected window and ask questions beside it. The floating companion provides voice and screen controls.
+**Workspace.** Share a window and ask questions about it. The 16:9 preview sits beside session controls, and the conversation stays visible on the right. This screenshot uses a captured War Thunder frame and sample replies.
 
 <details>
 <summary>First-run tour preview</summary>
@@ -31,8 +31,6 @@
 The three-step tour introduces chat, window sharing, and voice. Reopen it with the **?** button in the title bar.
 
 </details>
-
-The images are UI previews reconstructed from the current layout and sample flight artwork. The example coaching exchange is simulated.
 
 ## Quick start
 

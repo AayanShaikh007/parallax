@@ -15,12 +15,12 @@
     {
       title: 'Meet Parallax.',
       description: 'Ask about a game, a code editor, or whatever you’re working on. Start with a typed question and add context when you need it.',
-      preview: () => '<div class="tour-scene"><div class="tour-scene-label">'+svg('gamepad-2')+' Flight practice</div><div class="tour-message"><div>'+svg('message-square')+' <strong>You</strong></div><p>Which setting changes how quickly the plane responds?</p></div><div class="tour-companion">'+svg('aperture')+' <strong>Standby</strong><span class="tour-mic">'+svg('mic')+'</span>'+svg('scan')+'</div></div>'
+      preview: () => '<div class="tour-scene"><div class="tour-scene-label">'+svg('message-square')+' Example conversation</div><div class="tour-message"><div>'+svg('message-square')+' <strong>You</strong></div><p>Can you help me find the right setting?</p></div><div class="tour-companion">'+svg('aperture')+' <strong>Standby</strong><span class="tour-mic">'+svg('mic')+'</span>'+svg('scan')+'</div></div>'
     },
     {
       title: 'Share just what you need.',
       description: 'Choose Share window to attach a game or app. Parallax sends one screenshot with each question while sharing is on. Select Stop sharing at any time.',
-      preview: () => '<div class="tour-window-card"><div class="tour-window-title">'+svg('monitor')+' <strong>Window sharing</strong></div><div class="tour-window-image"></div><div class="tour-share-label">'+svg('scan')+' <span>Selected window only</span></div></div>'
+      preview: () => '<div class="tour-window-card"><div class="tour-window-title">'+svg('monitor')+' <strong>Window sharing</strong></div><div class="tour-window-image">'+svg('monitor')+'</div><div class="tour-share-label">'+svg('scan')+' <span>Selected window only</span></div></div>'
     },
     {
       title: 'Talk your way.',

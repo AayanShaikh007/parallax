@@ -202,7 +202,7 @@ function coaching(mode) {
 function scene(mode) {
   if (state.mode==='Coding') return '<div class="editor"><small>score.ts</small><pre><b>function</b> sumScores(scores: number[]) {\n  let total = 0;\n  <b>for</b> (let i = 0; i &lt;= scores.length; i++) {\n    total += scores[i];\n  }\n  return total;\n}</pre><small>Sample output · NaN</small></div>';
   if (state.mode==='General') return '<div class="editor"><small>Demo checklist</small><pre>□ Write the opening line\n□ Show the request flow\n□ Preview the coaching card</pre></div>';
-  return '<div class="hud"><span>SPD 312 km/h</span><span>ALT 1,240 m</span></div>';
+  return '<div class="preview-empty">'+svg('monitor')+'<span>Demo screenshot pending</span></div>';
 }
 
 function conversation(mode) {
@@ -210,9 +210,7 @@ function conversation(mode) {
   const messages = state.conversations[state.mode] || [[mode.question, mode.reply]];
   const history = messages.map(([question,answer]) =>
     '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+'</div></article>').join('');
-  const thumbnail = state.mode==='Gaming' ? '<img class="thumb" src="public/flight.jpg" alt="Simulated cockpit preview">' : '<span class="thumb">'+svg(mode.symbol)+'</span>';
   return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
-    '<div class="context">'+(state.aware?thumbnail:'<span class="thumb">'+svg('monitor')+'</span>')+'<div><strong>'+ (state.aware ? mode.app : 'Context paused')+'</strong><small>'+ (state.aware ? 'Attached context' : 'Enable context in the toolbar')+'</small></div></div>'+
     '<div class="messages" aria-live="polite">'+history+(state.voice==='Thinking'?'<small>Thinking…</small>':'')+'</div>'+
     '<div class="compose"><div class="quick"><button data-action="walkthrough">Find a walkthrough '+svg('chevron-right')+'</button></div><form class="composer"><input aria-label="Message Parallax" name="prompt" placeholder="Ask Parallax…" autocomplete="off">'+control('mic','voice','Simulate a voice request')+'<button type="submit" class="icon-button send" aria-label="Send message">'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>Alt</kbd> <kbd>Space</kbd> to activate</small></div></aside>';
 }
@@ -224,13 +222,9 @@ function liveConversation() {
     return '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+researchLinks(sources)+
       (tool ? '<div class="desktop-suggestion">'+desktopButton(tool.id,tool.title)+'</div>' : '')+'</div></article>';
   }).join('');
-  const thumbnail = live.preview ? '<img class="thumb" src="'+live.preview+'" alt="Shared window preview">' : '<span class="thumb">'+svg('monitor')+'</span>';
   return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
-    '<div class="context">'+thumbnail+'<div><strong>'+(live.sharing?'Window sharing is on':'Screen context is off')+'</strong><small>'+(live.sharing?'A single frame is sent with each question':'Share only the window you want Parallax to see')+'</small></div></div>'+
     '<div class="messages" aria-live="polite">'+(history || '<p class="empty-conversation">Ask a question about your game, code, or a shared window.</p>')+'</div>'+
-    '<div class="compose"><div class="voice-actions"><button class="outline" data-action="call" aria-pressed="'+live.calling+'">'+(live.calling?'End call':'Start call')+'</button><button class="outline" data-action="wake" aria-pressed="'+live.wake+'">'+(live.wake?'Turn off wake word':'Enable “Hey Parallax”')+'</button></div>'+researchControls()+
-    (live.notice?'<p class="live-notice" role="status">'+escapeHtml(live.notice)+'</p>':'')+
-    '<form class="composer"><input aria-label="Message Parallax" name="prompt" maxlength="4000" placeholder="Ask Parallax…" autocomplete="off"><button type="submit" class="icon-button send" aria-label="Send message" '+(live.phase && live.phase!=='Listening for wake word'?'disabled':'')+'>'+svg('arrow-up')+'</button></form><small class="chat-note"><kbd>F9</kbd> hold to talk <button type="button" class="text-button" data-action="install-speech" '+(live.installingSpeech?'disabled':'')+'>'+(live.installingSpeech?'Setting up speech…':'Enable local speech')+'</button></small></div></aside>';
+    '<div class="compose"><form class="composer"><input aria-label="Message Parallax" name="prompt" maxlength="4000" placeholder="Ask Parallax…" autocomplete="off"><button type="submit" class="icon-button send" aria-label="Send message" '+(live.phase && live.phase!=='Listening for wake word'?'disabled':'')+'>'+svg('arrow-up')+'</button></form></div></aside>';
 }
 
 function researchLinks(sources) {
@@ -261,16 +255,30 @@ function sharedPreview() {
     (point?'<span class="point-status" role="status">Pointing · preview only</span>':'')+'</div>';
 }
 
+function sessionControls() {
+  const liveControls = '<small><kbd>F9</kbd> Hold to talk</small>'+
+    '<div class="voice-actions"><button class="outline" data-action="call" aria-pressed="'+live.calling+'">'+(live.calling?'End call':'Start call')+'</button><button class="outline" data-action="wake" aria-pressed="'+live.wake+'">'+(live.wake?'Turn off wake word':'Enable "Hey Parallax"')+'</button></div>'+
+    '<button type="button" class="text-button speech-setup" data-action="install-speech" '+(live.installingSpeech?'disabled':'')+'>'+(live.installingSpeech?'Setting up speech.':'Enable local speech')+'</button>'+
+    researchControls()+(live.notice?'<p class="live-notice" role="status">'+escapeHtml(live.notice)+'</p>':'');
+  return '<section class="session-controls" aria-labelledby="session-controls-title"><h2 id="session-controls-title">Session controls</h2>'+toolbar()+
+    (live.info.online?liveControls:'<small><kbd>Alt</kbd> <kbd>Space</kbd> Simulate voice</small>')+'</section>';
+}
+
 function workspace() {
   const mode=modes[state.mode];
   const active = live.info.online;
   const heading = active && live.sharing ? 'Shared window' : mode.app;
-  const subtitle = active ? live.sharing ? 'Latest captured frame' : 'Sample workspace · screen sharing off' : mode.detail;
+  const subtitle = active ? live.sharing ? 'Screen sharing is on' : 'Screen sharing is off' : mode.detail;
   const coachingButton = active ? '<button class="outline" data-action="share">'+(live.sharing?'Stop sharing':'Share window')+'</button>' : '<button class="outline" data-action="demo-coach" aria-pressed="'+state.coach+'">Preview coaching</button>';
   const observation = active ? '' : '<section class="observation">'+svg('activity')+'<p><strong>Last observation</strong> '+mode.observation+'</p><button class="text-button" data-action="review">Review '+svg('chevron-right')+'</button></section>';
+  const preview = live.preview ? sharedPreview() : active
+    ? '<div class="preview-empty">'+svg('monitor')+'<span>'+(live.sharing?'Waiting for a frame':'No window shared')+'</span></div>'
+    : scene(mode);
   return '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Workspace"><div class="frame-bar"><div class="session-name">'+svg(mode.symbol)+'<div><h1>'+heading+'</h1><small>'+subtitle+'</small></div></div>'+coachingButton+'</div>'+
-    '<div class="scene '+state.mode.toLowerCase()+'">'+(live.preview?sharedPreview():scene(mode))+(active?'':guide(mode)+coaching(mode))+toolbar()+'</div>'+
-    observation+'</section>'+
+    '<div class="session-layout">'+sessionControls()+'<section class="preview-panel" aria-labelledby="preview-title"><h2 id="preview-title">'+(active?'Window preview':'Demo preview')+'</h2>'+
+    '<div class="scene '+state.mode.toLowerCase()+'">'+preview+(active?'':guide(mode))+'</div>'+
+    '<small>'+(active?(live.sharing?'One frame is attached to each question.':'Share the game or app you want Parallax to see.'):(state.aware?'Simulated context on':'Simulated context paused'))+'</small></section></div>'+
+    (active?'':coaching(mode)+observation)+'</section>'+
     (state.expanded?conversation(mode):'')+'</div>';
 }
 
