@@ -116,6 +116,48 @@ const fresh = () => ({
 });
 let state = fresh();
 let timers = [];
+const desktopReview = document.querySelector('#desktop-review');
+const desktopApprove = document.querySelector('#desktop-approve');
+let desktopChoice;
+
+function reviewDesktopAction(id) {
+  if (desktopReview.open) return;
+  desktopChoice = live.info.desktopActions.find(action => action.id === id);
+  if (!desktopChoice) return;
+  document.querySelector('#desktop-title').textContent = desktopChoice.title + '?';
+  document.querySelector('#desktop-description').textContent = desktopChoice.detail + ' Windows opens the tool for you to review.';
+  document.querySelector('#desktop-result').textContent = '';
+  desktopApprove.disabled = false;
+  desktopReview.showModal();
+}
+
+desktopApprove.addEventListener('click', async () => {
+  if (!desktopChoice || desktopApprove.disabled) return;
+  desktopApprove.disabled = true;
+  const outcome = document.querySelector('#desktop-result');
+  outcome.textContent = 'Opening Windows tool…';
+  try {
+    await live.runDesktopAction(desktopChoice.id);
+    outcome.textContent = 'Windows received the launch request.';
+  } catch (error) {
+    outcome.textContent = error.message;
+    desktopApprove.disabled = false;
+  }
+});
+
+function desktopButton(id, label) {
+  return '<button type="button" class="outline" data-action="desktop-review" data-tool="'+escapeHtml(id)+'">'+escapeHtml(label)+'</button>';
+}
+
+function desktopTools() {
+  const actions = live.info.desktopActions;
+  if (!actions.length) return header('Windows tools','Open the live Windows build to use these shortcuts.');
+  return header('Windows tools','Open the Windows page you need to troubleshoot a game.')+
+    '<div class="preset-list">'+actions.map(({id,title,detail}) =>
+      '<div class="row"><div><strong>'+escapeHtml(title)+'</strong><small>'+escapeHtml(detail)+'</small></div>'+
+      desktopButton(id,'Review action')+'</div>'
+    ).join('')+'</div>';
+}
 
 function svg(name) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>';
@@ -177,8 +219,11 @@ function conversation(mode) {
 
 function liveConversation() {
   const messages = state.conversations[state.mode] || [];
-  const history = messages.map(([question, answer, sources]) =>
-    '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+researchLinks(sources)+'</div></article>').join('');
+  const history = messages.map(([question, answer, sources, actionId]) => {
+    const tool = live.info.desktopActions.find(({id}) => id === actionId);
+    return '<article class="exchange"><div class="user"><small>You</small>'+escapeHtml(question)+'</div><div class="assistant"><small>Parallax</small>'+escapeHtml(answer).replace(/\n/g,'<br>')+researchLinks(sources)+
+      (tool ? '<div class="desktop-suggestion">'+desktopButton(tool.id,tool.title)+'</div>' : '')+'</div></article>';
+  }).join('');
   const thumbnail = live.preview ? '<img class="thumb" src="'+live.preview+'" alt="Shared window preview">' : '<span class="thumb">'+svg('monitor')+'</span>';
   return '<aside class="chat" aria-label="Copilot conversation"><div class="chat-head"><strong>Conversation</strong>'+control('panel-right','expand','Collapse conversation')+'</div>'+
     '<div class="context">'+thumbnail+'<div><strong>'+(live.sharing?'Window sharing is on':'Screen context is off')+'</strong><small>'+(live.sharing?'A single frame is sent with each question':'Share only the window you want Parallax to see')+'</small></div></div>'+
@@ -279,7 +324,7 @@ function render() {
     if (button.dataset.page===state.page) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
-  main.innerHTML=state.page==='Settings'?settingsPage():
+  main.innerHTML=state.page==='Windows tools'?desktopTools():state.page==='Settings'?settingsPage():
     state.page==='Session history'?summaryPage(false):
     state.page==='Behavioral insights'?summaryPage(true):workspace();
   const input=main.querySelector('input[name=prompt]');
@@ -380,6 +425,7 @@ document.addEventListener('click',event=>{
     case 'install-speech': void live.installSpeech(); return;
     case 'check-azure': void live.checkConnection(); return;
     case 'check-speech': void live.checkSpeech(); return;
+    case 'desktop-review': reviewDesktopAction(button.dataset.tool); return;
     case 'locate': {
       const input = main.querySelector('input[name="prompt"]');
       const question = input?.value.trim();
@@ -455,7 +501,7 @@ main.addEventListener('submit',event=>{
 });
 
 document.addEventListener('keydown',event=>{
-  if (document.querySelector('#welcome').open) return;
+  if (document.querySelector('#welcome').open || desktopReview.open) return;
   if (event.code==='F9' && live.info.online) {
     event.preventDefault();
     if (!event.repeat) void live.holdStart();

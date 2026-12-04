@@ -74,6 +74,8 @@ In Gaming mode, choose **Hint**, **Next step**, or **Full solution** before aski
 
 To locate a control, share the window, type its name or a question about it, and click **Point to it**. The green halo marks the estimated location on the captured frame in Parallax. It clears when you ask another question or stop sharing. The app does not move the mouse. Spoiler preferences are saved in the browser, and conversation history stays in memory until you reset or close the app.
 
+Open **Windows tools** for graphics, display, Game Mode, sound, volume mixer, or controller diagnostics. Parallax can also suggest one of these tools in a reply. Review the exact action and select **Open tool** to send the launch request to Windows. The tool opens for you to make any changes.
+
 ## Verification
 
 Run `node --test` from this folder for offline regression tests. They use mocked Foundry replies and require no credentials.

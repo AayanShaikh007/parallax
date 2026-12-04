@@ -4,6 +4,7 @@ const live = (() => {
     api?.available && 'processLocally' in api.prototype);
   const info = {online: false, configured: false, deployment: '', transcription: false, research: false, setupIssues: []};
   const diagnostics = {azure: 'Ready to test', speech: '', checking: false};
+  info.desktopActions = [];
   let sharing, video, preview = '', request, mic, recognizer, listening;
   let pointer, frameRatio = 1;
   let wake = false, calling = false, pressed = false, phase = '';
@@ -86,6 +87,10 @@ const live = (() => {
       diagnostics.checking = false;
       render();
     }
+  }
+
+  function runDesktopAction(id) {
+    return post('/api/desktop-action', JSON.stringify({id, approved: true}), 'application/json', AbortSignal.timeout(10000));
   }
 
   async function checkSpeech() {
@@ -205,7 +210,7 @@ const live = (() => {
         const {x, y} = result.pointer;
         if ([x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) pointer = {x, y};
       }
-      (state.conversations[targetMode] ??= []).push([question, result.answer, result.sources]);
+      (state.conversations[targetMode] ??= []).push([question, result.answer, result.sources, result.action]);
       state.expanded = true;
       update(spoken ? 'Speaking' : '', point && source === sharing && !pointer ? 'No clear location found in the shared frame.' : '');
       if (spoken) await speak(result.answer, signal);
@@ -512,7 +517,7 @@ const live = (() => {
 
   window.addEventListener('pagehide', () => stop({screen: true}));
   return {
-    info, diagnostics, initialize, ask, toggleScreen, toggleWake, toggleCall, holdStart, holdEnd, stop, installSpeech, checkConnection, checkSpeech,
+    info, diagnostics, initialize, ask, toggleScreen, toggleWake, toggleCall, holdStart, holdEnd, stop, installSpeech, checkConnection, checkSpeech, runDesktopAction,
     get phase() { return phase; },
     get notice() { return notice; },
     get installingSpeech() { return installingSpeech; },

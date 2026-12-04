@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { openWindowsAction, windowsActions } from '../windows-actions.mjs';
 
 const origin = 'http://127.0.0.1:4178';
 
@@ -29,7 +30,8 @@ const {handleRequest} = await import('../server.mjs');
 test('status and diagnostic request omit captured content and credentials', async (t) => {
   const status = await invoke(handleRequest, 'GET', '/api/status');
   assert.deepEqual(JSON.parse(status.body), {
-    app: 'Parallax', configured: true, deployment: 'visual-test', setupIssues: [], transcription: true, research: true
+    app: 'Parallax', configured: true, deployment: 'visual-test', setupIssues: [], transcription: true, research: true,
+    desktopActions: process.platform === 'win32' ? windowsActions : []
   });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     assert.equal(url.pathname, '/openai/v1/chat/completions');
@@ -42,10 +44,43 @@ test('status and diagnostic request omit captured content and credentials', asyn
 });
 
 test('untrusted origins may not run a diagnostic or use voice', async () => {
-  for (const route of ['/api/check', '/api/chat', '/api/transcribe']) {
+  for (const route of ['/api/check', '/api/chat', '/api/transcribe', '/api/desktop-action']) {
     const result = await invoke(handleRequest, 'POST', route, {headers: {origin: 'https://elsewhere.example'}});
     assert.equal(result.status, 403);
   }
+});
+
+test('desktop action API rejects requests without approval and unknown tools', async () => {
+  for (const payload of [{id:'sound'}, {id:'unsupported', approved:true}]) {
+    const result = await invoke(handleRequest, 'POST', '/api/desktop-action', {body: JSON.stringify(payload)});
+    assert.equal(result.status, 400);
+  }
+});
+
+test('desktop launcher dispatches a fixed Windows tool without a shell', async () => {
+  let calls = 0;
+  const options = {platform: 'win32', run(executable, args, config, done) {
+    calls++;
+    assert.match(executable, /powershell\.exe$/i);
+    assert.equal(config.shell, false);
+    assert.equal(args.at(-1), "Start-Process -FilePath 'ms-settings:sound' -ErrorAction Stop");
+    done();
+  }};
+  assert.deepEqual(await openWindowsAction('sound', options), {id:'sound', title:'Open Sound settings'});
+  await assert.rejects(openWindowsAction('unsupported', options), /unavailable/);
+  await assert.rejects(openWindowsAction('sound', {...options, platform:'linux'}), /unavailable/);
+  assert.equal(calls, 1);
+});
+
+test('chat returns a known Windows proposal without launching it', {skip: process.platform !== 'win32'}, async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    return Response.json({choices: [{message: {content: 'Check the default output.\nWINDOWS_ACTION: sound'}}]});
+  });
+  const response = await invoke(handleRequest, 'POST', '/api/chat', {body: JSON.stringify({question:'Help me fix game sound.'})});
+  assert.deepEqual(JSON.parse(response.body), {answer:'Check the default output.', action:'sound'});
+  assert.equal(calls, 1);
 });
 
 test('a typed or visual question keeps only valid conversation history', async (t) => {
