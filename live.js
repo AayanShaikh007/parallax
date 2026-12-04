@@ -5,6 +5,7 @@ const live = (() => {
   const info = {online: false, configured: false, deployment: '', transcription: false, research: false, setupIssues: []};
   const diagnostics = {azure: 'Ready to test', speech: '', checking: false};
   let sharing, video, preview = '', request, mic, recognizer, listening;
+  let pointer, frameRatio = 1;
   let wake = false, calling = false, pressed = false, phase = '';
   let generation = 0;
   let notice = '';
@@ -102,6 +103,7 @@ const live = (() => {
     if (video) video.srcObject = null;
     sharing = video = undefined;
     preview = '';
+    pointer = undefined;
   }
 
   async function toggleScreen() {
@@ -144,6 +146,7 @@ const live = (() => {
     const canvas = document.createElement('canvas');
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
+    frameRatio = canvas.width / canvas.height;
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/jpeg', .78);
   }
@@ -174,15 +177,17 @@ const live = (() => {
     });
   }
 
-  async function ask(question, spoken = false) {
+  async function ask(question, spoken = false, point = false) {
     if (request || !question.trim()) return false;
     const id = generation;
     const targetMode = state.mode;
+    const source = sharing;
     const current = {controller: new AbortController()};
     request = current;
     const {signal} = current.controller;
     try {
       if (!info.configured) throw new Error('Set AZURE_OPENAI_ENDPOINT and AZURE_OPENAI_API_KEY, then relaunch.');
+      pointer = undefined;
       if (sharing) {
         const image = capture();
         if (!image) throw new Error('The selected window is not ready. Try again in a moment.');
@@ -194,11 +199,15 @@ const live = (() => {
       const research = info.research && state.prefs['Web research'] === 'on';
       const spoiler = targetMode === 'Gaming' ? state.prefs['Spoiler level'] || 'hint' : undefined;
       update(research ? 'Researching' : 'Thinking');
-      const result = await post('/api/chat', JSON.stringify({question, image: sharing ? preview : '', history, research, spoiler}), 'application/json', signal);
+      const result = await post('/api/chat', JSON.stringify({question, image: sharing ? preview : '', history, research, spoiler, point}), 'application/json', signal);
       if (!running(id) || signal.aborted) return false;
+      if (point && source && source === sharing && result.pointer) {
+        const {x, y} = result.pointer;
+        if ([x, y].every(value => Number.isFinite(value) && value >= 0 && value <= 100)) pointer = {x, y};
+      }
       (state.conversations[targetMode] ??= []).push([question, result.answer, result.sources]);
       state.expanded = true;
-      update(spoken ? 'Speaking' : '');
+      update(spoken ? 'Speaking' : '', point && source === sharing && !pointer ? 'No clear location found in the shared frame.' : '');
       if (spoken) await speak(result.answer, signal);
       return running(id) && !signal.aborted;
     } catch (error) {
@@ -380,6 +389,7 @@ const live = (() => {
 
   function stop({screen = false, keepWake = false} = {}) {
     generation++;
+    pointer = undefined;
     micActive = false;
     pressed = calling = false;
     if (!keepWake) wake = false;
@@ -509,6 +519,8 @@ const live = (() => {
     get micActive() { return micActive; },
     get sharing() { return Boolean(sharing); },
     get preview() { return preview; },
+    get pointer() { return pointer; },
+    get frameRatio() { return frameRatio; },
     get calling() { return calling; },
     get wake() { return wake; }
   };

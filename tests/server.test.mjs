@@ -95,6 +95,22 @@ test('opt-in research sends only the query to Brave and returns numbered sources
   assert.deepEqual(JSON.parse(result.body).sources, [{title: 'Test flight guide', url: 'https://example.com/flight'}]);
 });
 
+test('pointing returns in-frame coordinates only for a requested shared image', async (t) => {
+  let x = '25.5';
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    const messages = JSON.parse(options.body).messages;
+    assert.match(messages[0].content, /POINTER: x,y/);
+    assert.equal(messages.at(-1).content[1].image_url.detail, 'high');
+    return Response.json({choices: [{message: {content: 'Open Settings.\nPOINTER: '+x+', 70'}}]});
+  });
+  const request = {body: JSON.stringify({question: 'Where is Settings?', image: 'data:image/jpeg;base64,AQID', point: true})};
+  const result = await invoke(handleRequest, 'POST', '/api/chat', request);
+  assert.deepEqual(JSON.parse(result.body), {answer: 'Open Settings.', pointer: {x: 25.5, y: 70}});
+  x = '125';
+  const outside = await invoke(handleRequest, 'POST', '/api/chat', request);
+  assert.deepEqual(JSON.parse(outside.body), {answer: 'Open Settings.'});
+});
+
 test('config and network failures return a readable message', async (t) => {
   t.mock.method(globalThis, 'fetch', async () => new Response('', {status: 429}));
   const limited = await invoke(handleRequest, 'POST', '/api/check');

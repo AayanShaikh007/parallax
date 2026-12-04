@@ -91,9 +91,28 @@ const settings = [
 ];
 
 const main = document.querySelector('#main');
+const preferenceKey = 'parallax.preferences.v1';
+const savedValues = {
+  'Spoiler level': ['hint', 'next', 'full'],
+  'Overlay appearance': ['Frosted', 'Solid']
+};
+function savedPreferences() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(preferenceKey)) || {};
+    return Object.fromEntries(Object.entries(savedValues).filter(([name, values]) => values.includes(stored[name]))
+      .map(([name]) => [name, stored[name]]));
+  } catch { return {}; }
+}
+function savePreferences() {
+  try {
+    const prefs = Object.fromEntries(Object.entries(savedValues).filter(([name, values]) => values.includes(state.prefs[name]))
+      .map(([name]) => [name, state.prefs[name]]));
+    localStorage.setItem(preferenceKey, JSON.stringify(prefs));
+  } catch {}
+}
 const fresh = () => ({
   mode:'Gaming', page:'Overview', expanded:true, aware:true, pointer:false,
-  coach:false, step:0, voice:'Standby', conversations:{}, prefs:{}
+  coach:false, step:0, voice:'Standby', conversations:{}, prefs:savedPreferences()
 });
 let state = fresh();
 let timers = [];
@@ -186,7 +205,15 @@ function researchControls() {
   const spoilers = state.mode === 'Gaming' ? '<label>Spoiler level <select data-pref="Spoiler level">'+
     options.map(([value,label])=>'<option value="'+value+'" '+(level===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>' : '';
   const research = live.info.research ? '<label>Web research <select data-pref="Web research" title="When on, Brave receives your question text."><option value="off">Off</option><option value="on" '+(state.prefs['Web research']==='on'?'selected':'')+'>On</option></select></label>' : '';
-  return spoilers || research ? '<div class="research-controls">'+spoilers+research+'</div>' : '';
+  const pointing = live.sharing ? '<button class="outline" data-action="locate" '+(live.phase && live.phase!=='Listening for wake word'?'disabled':'')+'>Point to it</button>' : '';
+  return spoilers || research || pointing ? '<div class="research-controls">'+spoilers+research+pointing+'</div>' : '';
+}
+
+function sharedPreview() {
+  const point = live.pointer;
+  const halo = point ? '<span class="point-halo" style="--point-x:'+point.x+'%;--point-y:'+point.y+'%"></span>' : '';
+  return '<div class="shared-viewport"><div class="shared-image" style="--frame-ratio:'+live.frameRatio+'"><img class="shared-frame" src="'+live.preview+'" alt="Latest shared frame">'+halo+'</div>'+
+    (point?'<span class="point-status" role="status">Pointing · preview only</span>':'')+'</div>';
 }
 
 function workspace() {
@@ -197,7 +224,7 @@ function workspace() {
   const coachingButton = active ? '<button class="outline" data-action="share">'+(live.sharing?'Stop sharing':'Share window')+'</button>' : '<button class="outline" data-action="demo-coach" aria-pressed="'+state.coach+'">Preview coaching</button>';
   const observation = active ? '' : '<section class="observation">'+svg('activity')+'<p><strong>Last observation</strong> '+mode.observation+'</p><button class="text-button" data-action="review">Review '+svg('chevron-right')+'</button></section>';
   return '<div class="workspace '+(state.expanded?'':'collapsed')+'"><section class="frame" aria-label="Workspace"><div class="frame-bar"><div class="session-name">'+svg(mode.symbol)+'<div><h1>'+heading+'</h1><small>'+subtitle+'</small></div></div>'+coachingButton+'</div>'+
-    '<div class="scene '+state.mode.toLowerCase()+'">'+(live.preview?'<img class="shared-frame" src="'+live.preview+'" alt="Latest shared frame">':scene(mode))+(active?'':guide(mode)+coaching(mode))+toolbar()+'</div>'+
+    '<div class="scene '+state.mode.toLowerCase()+'">'+(live.preview?sharedPreview():scene(mode))+(active?'':guide(mode)+coaching(mode))+toolbar()+'</div>'+
     observation+'</section>'+
     (state.expanded?conversation(mode):'')+'</div>';
 }
@@ -222,7 +249,8 @@ function liveSettingsPage() {
     '<h2>Web research</h2><div class="row"><div><strong>'+(info.research?'Brave Search configured':'Brave Search setup required')+'</strong><small>'+(info.research?'When enabled, Brave receives the question text. Azure receives the search snippets and any shared frame.':'Set BRAVE_SEARCH_API_KEY and restart Parallax to use web research.')+'</small></div></div>'+
     '<h2>Voice</h2><div class="row"><div><strong>On-device speech</strong><small>Required for “Hey Parallax.” Check whether this browser has English recognition installed.</small></div><div class="diagnostic-actions"><button class="outline" data-action="check-speech">Check support</button><button class="outline" data-action="install-speech" '+(live.installingSpeech?'disabled':'')+'>'+(live.installingSpeech?'Setting up speech…':'Enable local speech')+'</button></div></div>'+
     '<div class="diagnostic-result" role="status">'+escapeHtml(live.notice || diagnostics.speech || (info.transcription?'Azure transcription is configured for push-to-talk and calls.':'Push-to-talk and calls also use local speech on this installation.'))+'</div>'+
-    '<h2>Screen sharing</h2><div class="row"><div><strong>'+(live.sharing?'Sharing is on':'Sharing is off')+'</strong><small>Manage sharing from the workspace. Parallax sends one frame per question while sharing is on.</small></div>'+(live.sharing?'<button class="outline" data-action="share">Stop sharing</button>':'')+'</div></div>';
+    '<h2>Screen sharing</h2><div class="row"><div><strong>'+(live.sharing?'Sharing is on':'Sharing is off')+'</strong><small>Manage sharing from the workspace. Parallax sends one frame per question while sharing is on.</small></div>'+(live.sharing?'<button class="outline" data-action="share">Stop sharing</button>':'')+'</div>'+
+    '<h2>Preferences</h2><div class="row"><div><strong>Saved preferences</strong><small>Your spoiler level is saved in this browser. Conversation history clears when you close or reset the app.</small></div><button class="outline" data-action="reset-preferences">Reset preferences</button></div></div>';
 }
 
 function summaryPage(insights) {
@@ -352,6 +380,25 @@ document.addEventListener('click',event=>{
     case 'install-speech': void live.installSpeech(); return;
     case 'check-azure': void live.checkConnection(); return;
     case 'check-speech': void live.checkSpeech(); return;
+    case 'locate': {
+      const input = main.querySelector('input[name="prompt"]');
+      const question = input?.value.trim();
+      if (!question) {
+        if (input) {
+          input.placeholder = 'Name the control you want to locate…';
+          input.focus();
+        }
+        return;
+      }
+      input.value = '';
+      void live.ask(question, false, true);
+      return;
+    }
+    case 'reset-preferences':
+      delete state.prefs['Spoiler level'];
+      delete state.prefs['Overlay appearance'];
+      savePreferences();
+      break;
     case 'stop-activity': live.stop(); render(); return;
     case 'voice': activate(); return;
     case 'awareness': state.aware=!state.aware; break;
@@ -379,7 +426,10 @@ document.addEventListener('click',event=>{
 
 main.addEventListener('change',event=>{
   const select=event.target.closest('select[data-pref]');
-  if (select) state.prefs[select.dataset.pref]=select.value;
+  if (!select) return;
+  const {pref} = select.dataset;
+  state.prefs[pref]=select.value;
+  if (Object.hasOwn(savedValues, pref)) savePreferences();
 });
 
 main.addEventListener('submit',event=>{

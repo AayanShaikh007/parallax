@@ -72,6 +72,8 @@ The local Node server holds the credentials and makes the Foundry requests. Keep
 
 In Gaming mode, choose **Hint**, **Next step**, or **Full solution** before asking. With a Brave Search key configured, turn on **Web research** to see numbered links alongside the answer. Brave receives only your question text. The Azure reply can use the returned search snippets and the frame you chose to share. Research starts off in every new session.
 
+To locate a control, share the window, type its name or a question about it, and click **Point to it**. The green halo marks the estimated location on the captured frame in Parallax. It clears when you ask another question or stop sharing. The app does not move the mouse. Spoiler preferences are saved in the browser, and conversation history stays in memory until you reset or close the app.
+
 ## Verification
 
 Run `node --test` from this folder for offline regression tests. They use mocked Foundry replies and require no credentials.
