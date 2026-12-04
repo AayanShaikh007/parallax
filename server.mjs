@@ -300,14 +300,18 @@ export async function handleRequest(request, response) {
 
 function openWindow() {
   if (!process.argv.includes('--open')) return;
-  const edge = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles].filter(Boolean)
+  const programFolders = [process.env.ProgramFiles, process.env['ProgramFiles(x86)']].filter(Boolean);
+  const chrome = [...programFolders, process.env.LOCALAPPDATA].filter(Boolean)
+    .map(folder => join(folder, 'Google', 'Chrome', 'Application', 'chrome.exe')).find(existsSync);
+  const browser = chrome || programFolders
     .map(folder => join(folder, 'Microsoft', 'Edge', 'Application', 'msedge.exe')).find(existsSync);
-  if (!edge) {
-    console.log('Open ' + origin + ' in Edge or Chrome.');
+  if (!browser) {
+    console.log('Open ' + origin + ' in Google Chrome.');
     return;
   }
-  const window = spawn(edge, ['--app=' + origin, '--window-size=1440,910'], {detached: true, stdio: 'ignore'});
-  window.on('error', () => console.log('Open ' + origin + ' in your browser.'));
+  if (!chrome) console.log('For on-device speech, open ' + origin + ' in a browser that supports the English speech pack.');
+  const window = spawn(browser, ['--app=' + origin, '--window-size=1440,910'], {detached: true, stdio: 'ignore'});
+  window.on('error', () => console.log('Open ' + origin + ' in Google Chrome.'));
   window.unref();
 }
 
